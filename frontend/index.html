@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Crevasse Bridge: The Last Flash</title>
+  <meta name="description" content="One flash. One frozen moment. One chance to cross. A cinematic 3D alpine puzzle-strategy game." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23071A2B'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%2368E1F2' stroke-width='5'/%3E%3Cpath d='M34 14L22 35h10l-2 15 12-21H32z' fill='%2329C9B5'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/reset.css" />
+  <link rel="stylesheet" href="css/variables.css" />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/menu.css" />
+  <link rel="stylesheet" href="css/hud.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+</head>
+<body>
+  <div id="app" class="game-shell">
+    <!-- Primary 2D Game Canvas -->
+    <div id="stage-frame" class="stage-frame">
+      <canvas id="game-canvas" width="1280" height="720" aria-label="Crevasse Bridge game canvas"></canvas>
+
+      <!-- Cinematic Transition Veil -->
+      <div id="transition-veil" class="transition-veil" aria-hidden="true"></div>
+
+      <!-- In-Game HUD Layer (Event-Driven) -->
+      <div id="hud-layer" class="hud-layer hidden" aria-live="polite">
+        <div class="hud-top">
+          <!-- Top Left: Level + Health + Checkpoint -->
+          <div class="hud-cluster hud-cluster--left">
+            <div class="hud-level-badge">
+              <span id="hud-level-num" class="hud-mono">01</span>
+              <div class="hud-level-meta">
+                <span id="hud-level-name" class="hud-level-title">Frozen Awakening</span>
+                <span id="hud-level-diff" class="hud-diff-tag">Easy</span>
+              </div>
+            </div>
+
+            <div class="hud-health-bar" aria-label="Mountaineer vitality">
+              <div id="hud-hearts" class="hud-hearts"></div>
+              <div id="hud-checkpoint-pill" class="hud-chip hud-chip--muted">Base Camp</div>
+            </div>
+          </div>
+
+          <!-- Top Center: Objective & Bridge Freeze Timer -->
+          <div class="hud-cluster hud-cluster--center">
+            <div class="hud-objective-box">
+              <span id="hud-objective-text" class="hud-objective">Approach the stroboscope pedestal</span>
+              <div id="hud-bridge-timer-wrap" class="hud-timer-wrap hidden">
+                <span class="hud-timer-label">Bridge Lock</span>
+                <div class="hud-timer-track">
+                  <div id="hud-bridge-timer-fill" class="hud-timer-fill"></div>
+                </div>
+                <span id="hud-bridge-timer-text" class="hud-mono">0.0s</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Top Right: Stroboscope Charge + Score + Sync + Controls -->
+          <div class="hud-cluster hud-cluster--right">
+            <div class="hud-strobe-panel">
+              <div class="hud-strobe-ring-wrap">
+                <svg class="hud-strobe-svg" viewBox="0 0 36 36" aria-hidden="true">
+                  <circle class="hud-strobe-bg" cx="18" cy="18" r="15" />
+                  <circle id="hud-strobe-arc" class="hud-strobe-arc" cx="18" cy="18" r="15" />
+                </svg>
+                <span id="hud-strobe-state" class="hud-strobe-icon">⚡</span>
+              </div>
+              <div class="hud-strobe-meta">
+                <span class="hud-small-label">Stroboscope</span>
+                <span id="hud-strobe-status" class="hud-mono">Ready</span>
+              </div>
+            </div>
+
+            <div class="hud-score-box">
+              <span class="hud-small-label">Score</span>
+              <span id="hud-score-val" class="hud-mono">0</span>
+            </div>
+
+            <div class="hud-actions">
+              <button id="hud-touch-btn" class="hud-icon-btn" type="button" title="Toggle Touch Pad" aria-label="Toggle Touch Controls">🎮</button>
+              <button id="hud-mute-btn" class="hud-icon-btn" type="button" title="Toggle Audio (M)" aria-label="Toggle Audio">🔊</button>
+              <button id="hud-pause-btn" class="hud-icon-btn" type="button" title="Pause (Esc)" aria-label="Pause Game">❚❚</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Timing Feedback Toast (Perfect / Good / Miss) -->
+        <div id="hud-feedback-banner" class="hud-feedback hidden">
+          <span id="hud-feedback-grade" class="hud-feedback-grade">PERFECT</span>
+          <span id="hud-feedback-detail" class="hud-feedback-detail">Gear locked for 6.5s</span>
+        </div>
+
+        <!-- Bottom Left: Contextual Interaction Prompt & Controls Reminder -->
+        <div class="hud-bottom">
+          <div id="hud-prompt-pill" class="hud-prompt hidden">
+            <kbd id="hud-prompt-key" class="hud-kbd">F</kbd>
+            <span id="hud-prompt-text">Fire Stroboscope Flash</span>
+          </div>
+          <div class="hud-controls-strip">
+            <span><kbd class="hud-kbd">A/D</kbd> Move</span>
+            <span><kbd class="hud-kbd">Space</kbd> Jump</span>
+            <span><kbd class="hud-kbd">F</kbd> Flash</span>
+            <span><kbd class="hud-kbd">E</kbd> Inspect</span>
+            <span><kbd class="hud-kbd">R</kbd> Restart</span>
+          </div>
+        </div>
+
+        <!-- Touch Controls (shown automatically on phones/touchscreens or when toggled) -->
+        <div id="touch-controls" class="touch-controls hidden">
+          <div class="touch-group">
+            <button class="touch-btn" data-action="left" type="button" aria-label="Move Left">◀</button>
+            <button class="touch-btn" data-action="right" type="button" aria-label="Move Right">▶</button>
+          </div>
+          <div class="touch-group">
+            <button class="touch-btn touch-btn--small" id="touch-restart-btn" type="button" aria-label="Restart Level">↺</button>
+            <button class="touch-btn touch-btn--accent" data-action="flash" type="button" aria-label="Stroboscope Flash">⚡ FLASH</button>
+            <button class="touch-btn touch-btn--primary" data-action="jump" type="button" aria-label="Jump">▲ JUMP</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Screen Overlay Stack (Main Menu, Level Select, Pause, Victory, etc.) -->
+      <div id="ui-overlay-root" class="ui-overlay-root">
+        <!-- Global Connection & Climber Identity Strip (visible on menus) -->
+        <header id="menu-status-bar" class="menu-status-bar">
+          <div class="status-pill" id="connection-status-pill">
+            <span class="status-dot status-dot--offline" id="connection-dot"></span>
+            <span id="connection-label">Connecting to Expedition Relay...</span>
+          </div>
+          <div class="status-right">
+            <button id="btn-open-profile" class="btn-chip" type="button">
+              <span class="chip-label">Climber:</span>
+              <strong id="climber-name-display">Guest Climber</strong>
+            </button>
+            <button id="btn-open-leaderboard" class="btn-chip btn-chip--accent" type="button">
+              Live Leaderboard
+            </button>
+          </div>
+        </header>
+
+        <!-- Dynamic Menu Views Mount Here -->
+        <main id="screen-mount" class="screen-mount"></main>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

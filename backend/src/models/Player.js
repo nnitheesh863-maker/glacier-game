@@ -1,0 +1,108 @@
+import { getDatabase, memoryStore } from '../config/database.js';
+
+export class PlayerModel {
+  static async upsert({ playerId, displayName }) {
+    const now = new Date();
+    const { mode, db } = await getDatabase();
+
+    if (mode === 'mongodb' && db) {
+      const col = db.collection('players');
+      return col.findOneAndUpdate(
+        { playerId: String(playerId) },
+        {
+          $set: { displayName: String(displayName), updatedAt: now },
+          $setOnInsert: {
+            playerId: String(playerId),
+            totalScore: 0,
+            completedLevels: [],
+            stars: 0,
+            stats: { totalFlashes: 0, perfectFlashes: 0, totalDeaths: 0, totalPlayTime: 0 },
+            createdAt: now,
+          },
+        },
+        { upsert: true, returnDocument: 'after' }
+      );
+    }
+
+    const existing = memoryStore.players.get(playerId);
+    const doc = existing
+      ? { ...existing, displayName, updatedAt: now }
+      : {
+          playerId,
+          displayName,
+          totalScore: 0,
+          completedLevels: [],
+          stars: 0,
+          stats: { totalFlashes: 0, perfectFlashes: 0, totalDeaths: 0, totalPlayTime: 0 },
+          createdAt: now,
+          updatedAt: now,
+        };
+    memoryStore.players.set(playerId, doc);
+    return doc;
+  }
+
+  static async findById(playerId) {
+    const { mode, db } = await getDatabase();
+    if (mode === 'mongodb' && db) {
+      return db.collection('players').findOne({ playerId: String(playerId) });
+    }
+    return memoryStore.players.get(playerId) || null;
+  }
+
+  static async updateAggregate(playerId, { totalScore, completedLevels, stars, statsDelta }) {
+    const now = new Date();
+    const { mode, db } = await getDatabase();
+
+    if (mode === 'mongodb' && db) {
+      return db.collection('players').findOneAndUpdate(
+        { playerId: String(playerId) },
+        {
+          $set: { totalScore, completedLevels, stars, updatedAt: now },
+          $inc: {
+            'stats.perfectFlashes': statsDelta.perfectFlashes || 0,
+            'stats.totalDeaths': statsDelta.deaths || 0,
+            'stats.totalPlayTime': statsDelta.completionTime || 0,
+          },
+        },
+        { returnDocument: 'after' }
+      );
+    }
+
+    const existing = memoryStore.players.get(playerId);
+    if (!existing) return null;
+    existing.totalScore = totalScore;
+    existing.completedLevels = completedLevels;
+    existing.stars = stars;
+    existing.stats.perfectFlashes += statsDelta.perfectFlashes || 0;
+    existing.stats.totalDeaths += statsDelta.deaths || 0;
+    existing.stats.totalPlayTime = Number((existing.stats.totalPlayTime + (statsDelta.completionTime || 0)).toFixed(2));
+    existing.updatedAt = now;
+    return existing;
+  }
+
+  static async getTopOverall(limit = 12) {
+    const { mode, db } = await getDatabase();
+    if (mode === 'mongodb' && db) {
+      return db
+        .collection('players')
+        .find({ totalScore: { $gt: 0 } })
+        .project({ _id: 0, playerId: 1, displayName: 1, totalScore: 1, completedLevels: 1, stars: 1 })
+        .sort({ totalScore: -1, stars: -1 })
+        .limit(limit)
+        .toArray();
+    }
+
+    return [...memoryStore.players.values()]
+      .filter((p) => p.totalScore > 0)
+      .sort((a, b) => b.totalScore - a.totalScore || b.stars - a.stars)
+      .slice(0, limit)
+      .map((p) => ({
+        playerId: p.playerId,
+        displayName: p.displayName,
+        totalScore: p.totalScore,
+        score: p.totalScore,
+        completedCount: p.completedLevels.length,
+        stars: p.stars,
+      }));
+  }
+}

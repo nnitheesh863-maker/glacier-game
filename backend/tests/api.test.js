@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { createApp } from '../src/app.js';
+
+function request(server, method, path, body = null) {
+  return new Promise((resolve, reject) => {
+    const addr = server.address();
+    const payload = body ? JSON.stringify(body) : null;
+    const req = http.request(
+      {
+        hostname: '127.0.0.1',
+        port: addr.port,
+        path,
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(payload ? { 'Content-Length': Buffer.byteLength(payload) } : {}),
+        },
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (chunk) => {
+          data += chunk;
+        });
+        res.on('end', () => {
+          resolve({ status: res.statusCode, body: JSON.parse(data) });
+        });
+      }
+    );
+    req.on('error', reject);
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+test('Backend API lifecycle: health, player registration, score validation & leaderboard', async () => {
+  const app = createApp({ serveStatic: false });
+  const server = http.createServer(app);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+
+  try {
+    const health = await request(server, 'GET', '/api/health');
+    assert.equal(health.status, 200);
+    assert.equal(health.body.success, true);
+
+    const reg = await request(server, 'POST', '/api/players/register', {
+      playerId: 'cb_test_climber_01',
+      displayName: 'Summit Tester',
+    });
+    assert.equal(reg.status, 200);
+    assert.ok(reg.body.data.token);
+
+    // Reject physically impossible score/time claims
+    const cheatRes = await request(server, 'POST', '/api/scores', {
+      playerId: 'cb_test_climber_01',
+      displayName: 'Summit Tester',
+      levelId: 1,
+      score: 99999,
+      completionTime: 25,
+      perfectFlashes: 1,
+      deaths: 0,
+      stars: 3,
+    });
+    assert.equal(cheatRes.status, 400);
+
+    // Valid score submission
+    const validScore = await request(server, 'POST', '/api/scores', {
+      playerId: 'cb_test_climber_01',
+      displayName: 'Summit Tester',
+      levelId: 1,
+      score: 1850,
+      completionTime: 32.4,
+      perfectFlashes: 1,
+      deaths: 0,
+      stars: 3,
+    });
+    assert.equal(validScore.status, 201);
+    assert.equal(validScore.body.data.player.totalScore, 1850);
+
+    const lb = await request(server, 'GET', '/api/leaderboard/1');
+    assert.equal(lb.status, 200);
+    assert.equal(lb.body.data.entries[0].displayName, 'Summit Tester');
+
+    const sess = await request(server, 'POST', '/api/sessions/start', {
+      playerId: 'cb_test_climber_01',
+      levelId: 2,
+    });
+    assert.equal(sess.status, 201);
+    assert.ok(sess.body.data.session.sessionId);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
+});

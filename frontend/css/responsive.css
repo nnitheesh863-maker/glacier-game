@@ -1,0 +1,73 @@
+@media (max-width: 960px) {
+  .screen-mount {
+    overflow-y: auto;
+    align-items: flex-start;
+    padding: 12px 16px 24px;
+  }
+  .main-menu-layout {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .menu-side-card {
+    padding: 16px;
+  }
+  .hud-controls-strip {
+    display: none;
+  }
+  .hud-bottom {
+    margin-bottom: 84px;
+  }
+  .hud-objective-box {
+    min-width: 170px;
+    padding: 6px 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .menu-status-bar {
+    padding: 10px 12px 0;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .screen-mount {
+    padding: 10px 12px 20px;
+  }
+  .panel-modal {
+    padding: 16px;
+    max-height: 86dvh;
+  }
+  .hud-layer {
+    padding: 8px 10px;
+  }
+  .hud-top {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .hud-cluster--center {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+  .hud-objective-box {
+    width: 100%;
+    max-width: none;
+  }
+  .hud-level-badge {
+    padding: 5px 8px;
+  }
+  .hud-strobe-panel {
+    padding: 4px 8px;
+  }
+  .hud-score-box {
+    display: none;
+  }
+  .touch-btn {
+    min-width: 56px;
+    height: 56px;
+    font-size: 0.76rem;
+  }
+  .touch-btn--small {
+    min-width: 44px;
+    height: 44px;
+  }
+}

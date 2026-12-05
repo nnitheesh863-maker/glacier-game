@@ -1,0 +1,16 @@
+{
+  "name": "crevasse-bridge-the-last-flash",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Crevasse Bridge: The Last Flash — A cinematic 2D alpine puzzle-strategy game with mechanical stroboscope synchronization, spotlight visibility, and shearing snow cornices.",
+  "scripts": {
+    "dev": "node backend/src/server.js",
+    "dev:backend": "node --watch backend/src/server.js",
+    "start": "node backend/src/server.js",
+    "test": "node --test backend/tests/*.test.js",
+    "test:engine": "node --test frontend/tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

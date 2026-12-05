@@ -1,0 +1,44 @@
+/* GPU-only, sub-300ms UI transitions with strong custom ease-out */
+.panel-enter {
+  animation: panelReveal 220ms var(--ease-out) forwards;
+}
+
+.feedback-pop {
+  animation: feedbackPop 200ms var(--ease-out) forwards;
+}
+
+@keyframes panelReveal {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes feedbackPop {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-enter,
+  .feedback-pop {
+    animation: none;
+  }
+  .btn,
+  .btn-chip,
+  .level-card,
+  .transition-veil,
+  .hud-timer-fill {
+    transition-duration: 0.01ms !important;
+  }
+}

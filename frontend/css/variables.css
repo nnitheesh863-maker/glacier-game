@@ -1,0 +1,38 @@
+:root {
+  /* Core Alpine Cinematic Palette */
+  --navy-950: #04101b;
+  --navy-900: #071A2B;
+  --glacier-800: #0E3148;
+  --glacier-700: #164A68;
+  --ice-cyan: #68E1F2;
+  --aurora-teal: #29C9B5;
+  --aurora-violet: #927AFF;
+  --hazard-amber: #FFB45C;
+  --snow-white: #EDF8FC;
+  --danger-red: #F05D68;
+
+  /* Semantic UI Surfaces */
+  --surface-glass: rgba(7, 26, 43, 0.82);
+  --surface-card: rgba(14, 49, 72, 0.72);
+  --surface-elevated: rgba(18, 59, 86, 0.9);
+  --border-ice: rgba(104, 225, 242, 0.24);
+  --border-bright: rgba(104, 225, 242, 0.55);
+  --text-primary: #EDF8FC;
+  --text-secondary: rgba(237, 248, 252, 0.78);
+  --text-muted: rgba(237, 248, 252, 0.56);
+
+  /* Typography */
+  --font-display: 'Syne', 'Segoe UI', sans-serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Custom Motion Curves (Emil Kowalski Standards) */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  /* Radii & Spacing */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --safe-inset: env(safe-area-inset-bottom, 0px);
+}
