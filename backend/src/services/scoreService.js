@@ -4,11 +4,11 @@ import { LevelProgressModel } from '../models/LevelProgress.js';
 import { AppError } from '../middleware/errorMiddleware.js';
 
 const LEVEL_RULES = {
-  1: { maxScore: 5500, minTime: 5 },
-  2: { maxScore: 7000, minTime: 8 },
-  3: { maxScore: 9500, minTime: 10 },
-  4: { maxScore: 11500, minTime: 12 },
-  5: { maxScore: 15000, minTime: 15 },
+  1: { maxScore: 8000, minTime: 2 },
+  2: { maxScore: 10000, minTime: 3 },
+  3: { maxScore: 12000, minTime: 4 },
+  4: { maxScore: 15000, minTime: 5 },
+  5: { maxScore: 18000, minTime: 6 },
 };
 
 export class ScoreService {

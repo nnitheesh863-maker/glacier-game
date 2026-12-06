@@ -82,6 +82,29 @@ test('Backend API lifecycle: health, player registration, score validation & lea
     assert.equal(lb.status, 200);
     assert.equal(lb.body.data.entries[0].displayName, 'Summit Tester');
 
+    // Renaming climber updates both overall and per-level leaderboard entries
+    const rename = await request(server, 'POST', '/api/players/register', {
+      playerId: 'cb_test_climber_01',
+      displayName: 'Summit Renamed',
+    });
+    assert.equal(rename.status, 200);
+    const lbRenamed = await request(server, 'GET', '/api/leaderboard/1');
+    assert.equal(lbRenamed.body.data.entries[0].displayName, 'Summit Renamed');
+
+    // Adding a second new climber shows both climbers in leaderboard
+    await request(server, 'POST', '/api/scores', {
+      playerId: 'cb_test_climber_02',
+      displayName: 'New Challenger',
+      levelId: 1,
+      score: 1600,
+      completionTime: 36.0,
+      perfectFlashes: 1,
+      deaths: 0,
+      stars: 2,
+    });
+    const lbOverall = await request(server, 'GET', '/api/leaderboard');
+    assert.equal(lbOverall.body.data.entries.length, 2);
+
     const sess = await request(server, 'POST', '/api/sessions/start', {
       playerId: 'cb_test_climber_01',
       levelId: 2,

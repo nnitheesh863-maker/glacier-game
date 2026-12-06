@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PlayerModel } from '../models/Player.js';
+import { ScoreModel } from '../models/Score.js';
 import { ProgressService } from '../services/progressService.js';
 import { signPlayerToken } from '../middleware/authMiddleware.js';
 import { sendSuccess } from '../utils/response.js';
@@ -14,6 +15,7 @@ export class PlayerController {
   static async register(req, res, next) {
     try {
       const player = await PlayerModel.upsert(req.body);
+      await ScoreModel.updateDisplayName(req.body.playerId, req.body.displayName);
       const token = signPlayerToken(player);
       return sendSuccess(res, { player, token }, 200);
     } catch (err) {

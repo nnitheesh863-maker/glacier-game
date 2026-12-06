@@ -17,6 +17,23 @@ export class ScoreModel {
     return doc;
   }
 
+  static async updateDisplayName(playerId, displayName) {
+    const cleanName = String(displayName);
+    const { mode, db } = await getDatabase();
+    if (mode === 'mongodb' && db) {
+      await db.collection('scores').updateMany(
+        { playerId: String(playerId) },
+        { $set: { displayName: cleanName } }
+      );
+      return;
+    }
+    for (const s of memoryStore.scores) {
+      if (s.playerId === playerId) {
+        s.displayName = cleanName;
+      }
+    }
+  }
+
   static async getTopByLevel(levelId, limit = 12) {
     const lvl = Number(levelId);
     const { mode, db } = await getDatabase();

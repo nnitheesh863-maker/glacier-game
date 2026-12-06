@@ -1,6 +1,16 @@
 export class LeaderboardModal {
   static async renderLeaderboard(container, { saveManager, onBack }) {
     let selectedLevel = 'all';
+    let unsubSynced = null;
+    let unsubLive = null;
+    const myProfile = saveManager.getProfile();
+
+    const cleanup = () => {
+      unsubSynced?.();
+      unsubLive?.();
+      unsubSynced = null;
+      unsubLive = null;
+    };
 
     const draw = async () => {
       container.innerHTML = `
@@ -28,7 +38,10 @@ export class LeaderboardModal {
         </section>
       `;
 
-      container.querySelector('#lb-back').addEventListener('click', onBack);
+      container.querySelector('#lb-back').addEventListener('click', () => {
+        cleanup();
+        onBack();
+      });
       container.querySelectorAll('[data-lvl]').forEach((btn) => {
         btn.addEventListener('click', () => {
           selectedLevel = btn.dataset.lvl;
@@ -57,19 +70,32 @@ export class LeaderboardModal {
             </tr>
           </thead>
           <tbody>
-            ${res.entries.map((row, idx) => `
-              <tr>
-                <td class="lb-rank">${String(idx + 1).padStart(2, '0')}</td>
-                <td>${escapeHtml(row.displayName || 'Climber')}</td>
-                <td class="hud-mono">${Number(row.score ?? row.totalScore ?? 0).toLocaleString()}</td>
-                <td class="stars-row">${'★'.repeat(Math.min(15, row.stars || 0))}</td>
-                <td>${selectedLevel === 'all' ? `${row.completedCount ?? '-'}/5` : (row.completionTime ? `${Number(row.completionTime).toFixed(1)}s` : '-')}</td>
-              </tr>
-            `).join('')}
+            ${res.entries.map((row, idx) => {
+              const isMe =
+                (row.playerId && row.playerId === myProfile.playerId) ||
+                (!row.playerId && row.displayName === myProfile.displayName);
+              return `
+                <tr style="${isMe ? 'background: rgba(41, 201, 181, 0.14);' : ''}">
+                  <td class="lb-rank">${String(idx + 1).padStart(2, '0')}</td>
+                  <td>
+                    ${escapeHtml(row.displayName || 'Climber')}
+                    ${isMe ? '<span class="hud-chip" style="margin-left:6px">You</span>' : ''}
+                  </td>
+                  <td class="hud-mono">${Number(row.score ?? row.totalScore ?? 0).toLocaleString()}</td>
+                  <td class="stars-row">${'★'.repeat(Math.min(15, row.stars || 0))}</td>
+                  <td>${selectedLevel === 'all' ? `${row.completedCount ?? '-'}/5` : (row.completionTime ? `${Number(row.completionTime).toFixed(1)}s` : '-')}</td>
+                </tr>
+              `;
+            }).join('')}
           </tbody>
         </table>
       `;
     };
+
+    if (saveManager.eventBus) {
+      unsubSynced = saveManager.eventBus.on('backend:synced', () => draw());
+      unsubLive = saveManager.eventBus.on('leaderboard:liveUpdate', () => draw());
+    }
 
     await draw();
   }
@@ -82,19 +108,20 @@ export class LeaderboardModal {
         <div class="panel-header">
           <div>
             <h2 class="panel-title">Climber Identity</h2>
-            <p class="panel-subtitle">Set your expedition callsign for the live leaderboard.</p>
+            <p class="panel-subtitle">Enter your name so your runs appear on the live leaderboard.</p>
           </div>
           <button id="prof-close" class="btn" type="button">Close</button>
         </div>
 
         <form id="prof-form" class="settings-list">
           <label class="setting-info">
-            <span class="setting-name" style="margin-bottom:6px">Callsign</span>
+            <span class="setting-name" style="margin-bottom:6px">Climber Name / Callsign</span>
             <input id="prof-name-input" class="text-input" type="text" maxlength="24" required value="${escapeHtml(profile.displayName)}" />
           </label>
           <p class="setting-hint">Climber ID: <span class="hud-mono">${escapeHtml(profile.playerId)}</span></p>
           <div class="panel-actions">
-            <button class="btn btn--primary" type="submit">Save Callsign</button>
+            <button id="prof-new-btn" class="btn btn--violet" type="button" title="Start a fresh expedition under this new name">Start as New Climber</button>
+            <button class="btn btn--primary" type="submit">Update Current Name</button>
           </div>
         </form>
       </section>
@@ -105,6 +132,11 @@ export class LeaderboardModal {
       e.preventDefault();
       const val = container.querySelector('#prof-name-input').value;
       await saveManager.setDisplayName(val);
+      onBack();
+    });
+    container.querySelector('#prof-new-btn').addEventListener('click', async () => {
+      const val = container.querySelector('#prof-name-input').value;
+      await saveManager.switchNewClimber(val);
       onBack();
     });
     container.querySelector('#prof-name-input').focus();

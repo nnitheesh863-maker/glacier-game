@@ -20,6 +20,7 @@ export class SaveManager {
       (['3000', '5173', '5500', '8080'].includes(window.location.port));
     this.backendOrigin = isLocalStatic ? `http://${host}:3050` : '';
     this.apiBase = `${this.backendOrigin}/api`;
+    this._pendingSync = Promise.resolve();
   }
 
   getProfile() {
@@ -61,9 +62,44 @@ export class SaveManager {
           this.data.profile.token = json.data.token;
           Storage.save(this.data);
         }
+        await this.syncLocalProgressToBackend();
       }
     } catch {
       // Offline fallback — local profile remains valid
+    }
+  }
+
+  async switchNewClimber(displayName) {
+    const clean = String(displayName || '').trim().slice(0, 24) || 'New Climber';
+    const freshId =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? `cb_${crypto.randomUUID().slice(0, 12)}`
+        : `cb_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+
+    this.data.profile = { playerId: freshId, displayName: clean, token: '' };
+    this.data.progress = {
+      unlockedLevel: 1,
+      totalScore: 0,
+      levels: {},
+      stats: { totalFlashes: 0, perfectFlashes: 0, totalDeaths: 0, totalPlayTime: 0 },
+    };
+    Storage.save(this.data);
+    this.eventBus.emit('profile:updated', this.data.profile);
+    this.eventBus.emit('progress:updated', this.data.progress);
+    await this.setDisplayName(clean);
+  }
+
+  async syncLocalProgressToBackend() {
+    const entries = Object.entries(this.data.progress.levels || {});
+    for (const [lvlKey, lvl] of entries) {
+      if (!lvl?.completed || !lvl.bestScore) continue;
+      await this._syncScoreToBackend(Number(lvlKey), {
+        score: lvl.bestScore,
+        completionTime: Math.max(2, lvl.bestTime || 30),
+        perfectFlashes: lvl.perfectFlashes || 0,
+        deaths: lvl.deaths || 0,
+        stars: lvl.stars || 1,
+      });
     }
   }
 
@@ -106,8 +142,8 @@ export class SaveManager {
     Storage.save(this.data);
     this.eventBus.emit('progress:updated', this.data.progress);
 
-    // Fire-and-forget sync to backend
-    this._syncScoreToBackend(levelId, result);
+    // Awaitable sync so opening Leaderboard immediately after victory includes this run
+    this._pendingSync = this._syncScoreToBackend(levelId, result);
   }
 
   async _syncScoreToBackend(levelId, result) {
@@ -139,6 +175,7 @@ export class SaveManager {
   }
 
   async fetchLeaderboard(levelId = 'all') {
+    await this._pendingSync.catch(() => {});
     try {
       const url = levelId === 'all'
         ? `${this.apiBase}/leaderboard?limit=12`
