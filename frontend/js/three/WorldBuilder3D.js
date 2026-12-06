@@ -11,6 +11,14 @@ export function to3DY(yPx) {
   return (BASE_Y_PX - yPx) * WORLD_SCALE;
 }
 
+function ridgeNoise(x, y) {
+  return (
+    Math.sin(x * 0.24 + y * 0.17) * 1.4 +
+    Math.cos(x * 0.52 - y * 0.41) * 0.75 +
+    Math.sin(x * 1.15 + y * 0.93) * 0.35
+  );
+}
+
 export class WorldBuilder3D {
   constructor(textures = {}) {
     this.textures = textures || {};
@@ -23,60 +31,78 @@ export class WorldBuilder3D {
       rock: new THREE.MeshStandardMaterial({
         map: t.rockColor || null,
         bumpMap: t.rockBump || null,
-        bumpScale: 0.14,
+        bumpScale: 0.22,
+        roughnessMap: t.rockRough || null,
+        roughness: 0.85,
+        metalness: 0.1,
+      }),
+      cliffFace: new THREE.MeshStandardMaterial({
+        map: t.rockColor || null,
+        bumpMap: t.rockBump || null,
+        bumpScale: 0.35,
         roughness: 0.88,
         metalness: 0.08,
+        flatShading: true,
       }),
       ice: new THREE.MeshStandardMaterial({
         map: t.iceColor || null,
         bumpMap: t.iceBump || null,
-        bumpScale: 0.08,
-        roughness: 0.22,
-        metalness: 0.12,
+        bumpScale: 0.12,
+        roughness: 0.14,
+        metalness: 0.22,
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.9,
       }),
       snow: new THREE.MeshStandardMaterial({
         map: t.snowColor || null,
         bumpMap: t.snowBump || null,
-        bumpScale: 0.06,
-        roughness: 0.72,
-        metalness: 0.02,
+        bumpScale: 0.1,
+        roughness: 0.65,
+        metalness: 0.04,
+      }),
+      timber: new THREE.MeshStandardMaterial({
+        map: t.timberColor || null,
+        bumpMap: t.timberBump || null,
+        bumpScale: 0.12,
+        roughness: 0.78,
+        metalness: 0.06,
       }),
       metal: new THREE.MeshStandardMaterial({
         map: t.metalColor || null,
-        color: 0x3b637d,
-        roughness: 0.36,
-        metalness: 0.78,
+        bumpMap: t.metalBump || null,
+        bumpScale: 0.08,
+        color: 0x6296b5,
+        roughness: 0.34,
+        metalness: 0.52,
       }),
       brass: new THREE.MeshStandardMaterial({
-        color: 0xd99b4e,
-        roughness: 0.28,
-        metalness: 0.85,
+        color: 0xe3a452,
+        roughness: 0.24,
+        metalness: 0.9,
       }),
       cyanGlow: new THREE.MeshStandardMaterial({
-        color: 0x68e1f2,
+        color: 0x7ef0ff,
         emissive: 0x68e1f2,
-        emissiveIntensity: 1.6,
-        roughness: 0.2,
+        emissiveIntensity: 1.9,
+        roughness: 0.15,
       }),
       tealGlow: new THREE.MeshStandardMaterial({
         color: 0x29c9b5,
         emissive: 0x29c9b5,
-        emissiveIntensity: 1.8,
-        roughness: 0.2,
+        emissiveIntensity: 2.0,
+        roughness: 0.15,
       }),
       violetGlow: new THREE.MeshStandardMaterial({
-        color: 0x927aff,
+        color: 0xa28cff,
         emissive: 0x927aff,
-        emissiveIntensity: 1.8,
-        roughness: 0.2,
+        emissiveIntensity: 2.0,
+        roughness: 0.15,
       }),
       amberGlow: new THREE.MeshStandardMaterial({
         color: 0xffb45c,
-        emissive: 0xffb45c,
-        emissiveIntensity: 1.5,
-        roughness: 0.25,
+        emissive: 0xff9d3b,
+        emissiveIntensity: 2.2,
+        roughness: 0.2,
       }),
     };
   }
@@ -93,10 +119,12 @@ export class WorldBuilder3D {
       checkpoints: new Map(),
       exitPortal: null,
       auroraMeshes: [],
+      brazierFlames: [],
+      mistPlanes: [],
     };
 
     this._buildAlpineBackdrop(group, sceneData, handles);
-    this._buildPlatforms(group, sceneData);
+    this._buildPlatforms(group, sceneData, handles);
     this._buildGears(group, sceneData, handles);
     this._buildStroboscopes(group, sceneData, handles);
     this._buildBridges(group, sceneData, handles);
@@ -112,103 +140,146 @@ export class WorldBuilder3D {
   _buildAlpineBackdrop(group, sceneData, handles) {
     const worldW = to3DX(sceneData.worldWidth);
 
-    // Towering craggy snow-dusted cliff wall behind the chasm (echoing the reference image)
-    const cliffCols = Math.ceil(worldW / 7) + 4;
-    for (let i = -2; i < cliffCols; i += 1) {
-      const cx = i * 7.2;
-      const h = 28 + Math.sin(i * 1.7) * 6;
-      const cliff = new THREE.Mesh(
-        new THREE.ConeGeometry(7.6, h, 5),
-        i % 2 === 0 ? this.mats.rock : this.mats.ice
-      );
-      cliff.position.set(cx, h * 0.35 - 5, -9.5 - (i % 3) * 3.5);
-      cliff.rotation.y = (i * 0.9) % Math.PI;
-      cliff.receiveShadow = true;
-      group.add(cliff);
+    // 1. Sculpted vertex-displaced granite & snow cliff face behind the playable path
+    const cliffW = worldW + 46;
+    const cliffH = 44;
+    const cliffGeom = new THREE.PlaneGeometry(cliffW, cliffH, 68, 28);
+    const pos = cliffGeom.attributes.position;
+    for (let i = 0; i < pos.count; i += 1) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const disp = ridgeNoise(vx, vy) * 2.1 + Math.abs(Math.sin(vx * 0.15)) * 2.4;
+      pos.setZ(i, disp);
+    }
+    cliffGeom.computeVertexNormals();
+    const cliffWall = new THREE.Mesh(cliffGeom, this.mats.cliffFace);
+    cliffWall.position.set(worldW * 0.5, 13, -12.5);
+    cliffWall.receiveShadow = true;
+    group.add(cliffWall);
 
-      // Snow ridge cap on upper slopes
-      const snowCap = new THREE.Mesh(
-        new THREE.ConeGeometry(4.4, h * 0.45, 5),
-        this.mats.snow
+    // 2. Frozen cascading glacier waterfalls & snow shelves embedded along the cliff face
+    const iceRibbonCount = Math.max(4, Math.floor(worldW / 18));
+    for (let i = 0; i < iceRibbonCount; i += 1) {
+      const rx = 6 + i * (worldW / iceRibbonCount);
+      const waterfall = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.65, 1.35, 22, 7),
+        this.mats.ice
       );
-      snowCap.position.set(cx - 0.3, h * 0.56 - 2, -9.1 - (i % 3) * 3.5);
-      snowCap.rotation.y = cliff.rotation.y;
-      group.add(snowCap);
+      waterfall.position.set(rx, 11, -9.2 - (i % 2) * 1.1);
+      waterfall.scale.set(1.3, 1, 0.45);
+      group.add(waterfall);
+
+      // Ruined ancient stone watch-arch on alternating cliff outcrops
+      if (i % 2 === 1) {
+        const ruin = new THREE.Group();
+        ruin.position.set(rx + 4, 9.5 + (i % 3) * 2.2, -7.2);
+        const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 3.6, 0.8), this.mats.rock);
+        p1.position.x = -1.1;
+        const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 3.6, 0.8), this.mats.rock);
+        p2.position.x = 1.1;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.75, 1.0), this.mats.rock);
+        cap.position.y = 2.0;
+        const snowDust = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.25, 1.1), this.mats.snow);
+        snowDust.position.y = 2.42;
+        ruin.add(p1, p2, cap, snowDust);
+        group.add(ruin);
+      }
     }
 
-    // Distant mountain range silhouettes
-    for (let i = -3; i < cliffCols + 2; i += 1) {
-      const mx = i * 11;
-      const mh = 36 + Math.cos(i * 1.3) * 10;
-      const peak = new THREE.Mesh(
-        new THREE.ConeGeometry(13, mh, 4),
-        this.mats.rock
-      );
-      peak.position.set(mx, mh * 0.25 - 6, -32 - (i % 2) * 8);
-      peak.rotation.y = 0.6 + i * 0.4;
+    // 3. Distant colossal alpine mountain range silhouettes
+    const peakCount = Math.ceil(worldW / 12) + 5;
+    for (let i = -3; i < peakCount; i += 1) {
+      const mx = i * 11.5;
+      const mh = 38 + Math.cos(i * 1.45) * 11;
+      const peakGeom = new THREE.ConeGeometry(14, mh, 6, 4);
+      const pAttr = peakGeom.attributes.position;
+      for (let v = 0; v < pAttr.count; v += 1) {
+        const py = pAttr.getY(v);
+        if (py < mh * 0.45) {
+          pAttr.setX(v, pAttr.getX(v) + Math.sin(py + i) * 0.9);
+          pAttr.setZ(v, pAttr.getZ(v) + Math.cos(py * 1.3 + i) * 0.9);
+        }
+      }
+      peakGeom.computeVertexNormals();
+      const peak = new THREE.Mesh(peakGeom, this.mats.cliffFace);
+      peak.position.set(mx, mh * 0.25 - 6, -34 - (i % 3) * 6);
+      peak.rotation.y = i * 0.7;
       group.add(peak);
+
+      const peakSnow = new THREE.Mesh(new THREE.ConeGeometry(7.5, mh * 0.42, 6), this.mats.snow);
+      peakSnow.position.set(mx, mh * 0.56 - 2, -33.6 - (i % 3) * 6);
+      peakSnow.rotation.y = peak.rotation.y;
+      group.add(peakSnow);
     }
 
-    // Diagonal volumetric alpine light shafts slicing down the cliffside
+    // 4. Diagonal Volumetric Alpine God-Rays (inspired by reference image)
     const rayMat = new THREE.MeshBasicMaterial({
-      color: 0x8ad8f0,
+      color: 0x9ce6ff,
       transparent: true,
-      opacity: 0.065,
+      opacity: 0.08,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    for (let i = 0; i < 5; i += 1) {
-      const ray = new THREE.Mesh(new THREE.ConeGeometry(6.5, 42, 16, 1, true), rayMat);
-      ray.position.set(8 + i * (worldW / 4.5), 18, -6);
-      ray.rotation.z = -0.48;
+    for (let i = 0; i < 6; i += 1) {
+      const ray = new THREE.Mesh(new THREE.ConeGeometry(6.8, 48, 18, 1, true), rayMat);
+      ray.position.set(4 + i * (worldW / 5), 20, -6.5);
+      ray.rotation.z = -0.52;
       group.add(ray);
     }
 
-    // Overhead Aurora Ribbons
-    for (let band = 0; band < 2; band += 1) {
+    // 5. Multi-ribbon Aurora Borealis Curtains
+    for (let band = 0; band < 3; band += 1) {
+      const auroraGeom = new THREE.PlaneGeometry(worldW + 60, 6.2, 48, 2);
+      const aPos = auroraGeom.attributes.position;
+      for (let v = 0; v < aPos.count; v += 1) {
+        const ax = aPos.getX(v);
+        aPos.setZ(v, Math.sin(ax * 0.18 + band * 1.4) * 2.2);
+      }
+      auroraGeom.computeVertexNormals();
       const auroraMat = new THREE.MeshBasicMaterial({
-        color: band === 0 ? 0x29c9b5 : 0x927aff,
+        color: band === 1 ? 0x927aff : 0x29c9b5,
         transparent: true,
-        opacity: 0.16 * (sceneData.auroraIntensity ?? 0.6),
+        opacity: (0.19 - band * 0.03) * (sceneData.auroraIntensity ?? 0.65),
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
       });
-      const ribbon = new THREE.Mesh(new THREE.PlaneGeometry(worldW + 40, 5.5, 24, 1), auroraMat);
-      ribbon.position.set(worldW * 0.5, 21 + band * 2.5, -24 - band * 4);
+      const ribbon = new THREE.Mesh(auroraGeom, auroraMat);
+      ribbon.position.set(worldW * 0.5, 22 + band * 2.8, -24 - band * 4);
       ribbon.rotation.x = 0.45;
       group.add(ribbon);
       handles.auroraMeshes.push(ribbon);
     }
 
-    // Deep abyss mist plane below chasm
-    const mist = new THREE.Mesh(
-      new THREE.PlaneGeometry(worldW + 60, 50),
-      new THREE.MeshBasicMaterial({
-        color: 0x092033,
+    // 6. Layered Drifting Abyss Mist Planes
+    for (let m = 0; m < 2; m += 1) {
+      const mistMat = new THREE.MeshBasicMaterial({
+        color: m === 0 ? 0x0b253b : 0x133b59,
         transparent: true,
-        opacity: 0.78,
+        opacity: m === 0 ? 0.84 : 0.34,
         depthWrite: false,
-      })
-    );
-    mist.rotation.x = -Math.PI / 2;
-    mist.position.set(worldW * 0.5, -2.5, -5);
-    group.add(mist);
+      });
+      const mist = new THREE.Mesh(new THREE.PlaneGeometry(worldW + 70, 56), mistMat);
+      mist.rotation.x = -Math.PI / 2;
+      mist.position.set(worldW * 0.5, -2.5 + m * 2.8, -5);
+      group.add(mist);
+      handles.mistPlanes.push(mist);
+    }
   }
 
-  _buildPlatforms(group, sceneData) {
+  _buildPlatforms(group, sceneData, handles) {
     for (const p of sceneData.platforms) {
       const w = to3DX(p.w);
       const h = to3DX(p.h);
       const topY = to3DY(p.y);
       const leftX = to3DX(p.x);
       const centerX = leftX + w * 0.5;
-      const depth = 3.1;
+      const depth = 3.4;
 
       const platGroup = new THREE.Group();
 
-      // Main cliff/glacier bastion
+      // Craggy granite & masonry cliff bastion
       const body = new THREE.Mesh(
         new THREE.BoxGeometry(w, h, depth),
         p.icicles === false ? this.mats.ice : this.mats.rock
@@ -218,45 +289,81 @@ export class WorldBuilder3D {
       body.castShadow = true;
       platGroup.add(body);
 
-      // Translucent ice strata rim
-      const iceTrim = new THREE.Mesh(
-        new THREE.BoxGeometry(w + 0.08, 0.28, depth + 0.08),
-        this.mats.ice
-      );
-      iceTrim.position.set(centerX, topY - 0.16, 0);
-      iceTrim.receiveShadow = true;
-      platGroup.add(iceTrim);
-
-      // Sculpted snow cap surface
-      const snowCap = new THREE.Mesh(
-        new THREE.BoxGeometry(w + 0.14, 0.22, depth + 0.14),
-        this.mats.snow
-      );
-      snowCap.position.set(centerX, topY - 0.07, 0);
-      snowCap.receiveShadow = true;
-      platGroup.add(snowCap);
-
-      // Stone bastion parapet buttresses at platform ends (matching reference image)
+      // Stepped stone retaining ribs along tall bastions
       if (h > 4) {
-        for (const endX of [leftX + 0.35, leftX + w - 0.35]) {
-          const pier = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.7, 0.5), this.mats.rock);
-          pier.position.set(endX, topY + 0.35, -depth * 0.42);
-          pier.castShadow = true;
-          platGroup.add(pier);
+        const ribCount = Math.max(2, Math.floor(w / 3.2));
+        for (let r = 0; r < ribCount; r += 1) {
+          const rx = leftX + 0.8 + (r * (w - 1.6)) / Math.max(1, ribCount - 1);
+          const buttress = new THREE.Mesh(
+            new THREE.BoxGeometry(0.62, h * 0.92, depth + 0.35),
+            this.mats.rock
+          );
+          buttress.position.set(rx, topY - h * 0.48, 0);
+          buttress.castShadow = true;
+          buttress.receiveShadow = true;
+          platGroup.add(buttress);
         }
       }
 
-      // Hanging 3D icicles underneath overhangs
+      // Translucent glacier strata rim
+      const iceTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.14, 0.32, depth + 0.14),
+        this.mats.ice
+      );
+      iceTrim.position.set(centerX, topY - 0.18, 0);
+      iceTrim.receiveShadow = true;
+      platGroup.add(iceTrim);
+
+      // Sculpted sastrugi snow surface cap
+      const snowCap = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.22, 0.24, depth + 0.22),
+        this.mats.snow
+      );
+      snowCap.position.set(centerX, topY - 0.06, 0);
+      snowCap.receiveShadow = true;
+      platGroup.add(snowCap);
+
+      // Stone bastion parapet & glowing amber expedition brazier at major platform edges
+      if (h > 4) {
+        for (const endX of [leftX + 0.45, leftX + w - 0.45]) {
+          const pier = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.85, 0.55), this.mats.rock);
+          pier.position.set(endX, topY + 0.42, -depth * 0.44);
+          pier.castShadow = true;
+          platGroup.add(pier);
+        }
+
+        // Warm amber expedition lantern post on platform back edge
+        const postX = centerX;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.45, 8), this.mats.metal);
+        post.position.set(postX, topY + 0.72, -1.32);
+        platGroup.add(post);
+
+        const flameMat = this.mats.amberGlow.clone();
+        const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), flameMat);
+        flame.position.set(postX, topY + 1.52, -1.32);
+        platGroup.add(flame);
+        handles.brazierFlames.push(flame);
+
+        const warmLight = new THREE.PointLight(0xffa448, 1.35, 5.5, 1.7);
+        warmLight.position.set(postX, topY + 1.55, -1.1);
+        platGroup.add(warmLight);
+      }
+
+      // Crystalline hanging icicle chandeliers underneath ledges
       if (p.icicles !== false && p.h < 220) {
-        const count = Math.max(2, Math.floor(w / 1.1));
+        const count = Math.max(3, Math.floor(w / 0.85));
         for (let i = 0; i < count; i += 1) {
-          const icicleLen = 0.4 + ((i * 17) % 5) * 0.12;
+          const icicleLen = 0.45 + ((i * 19) % 7) * 0.14;
           const icicle = new THREE.Mesh(
-            new THREE.ConeGeometry(0.11, icicleLen, 5),
+            new THREE.ConeGeometry(0.13, icicleLen, 6),
             this.mats.ice
           );
           icicle.rotation.x = Math.PI;
-          icicle.position.set(leftX + 0.5 + i * (w - 1) / Math.max(1, count - 1), topY - h - icicleLen * 0.5, 0.7);
+          icicle.position.set(
+            leftX + 0.4 + (i * (w - 0.8)) / Math.max(1, count - 1),
+            topY - h - icicleLen * 0.5,
+            0.85 - (i % 2) * 0.4
+          );
           platGroup.add(icicle);
         }
       }
@@ -268,79 +375,108 @@ export class WorldBuilder3D {
   _buildGears(group, sceneData, handles) {
     for (const g of sceneData.gears) {
       const gx = to3DX(g.x);
-      const gy = to3DY(g.y);
+      // Lower 3D gear slightly from 2D sky height so the full 12-o'clock arc sits well below the top HUD
+      const gy = to3DY(g.y) - 1.35;
       const r = to3DX(g.radius);
-      const gz = -1.75; // Seated right against the cliff face behind the bridge
+      const gz = -1.9;
 
       const container = new THREE.Group();
       container.position.set(gx, gy, gz);
 
-      // Static target synchronization ring (cyan safe arc + violet perfect arc)
-      // Note: In 2D angle, safeGapAngle = -PI/2 is UP; in 3D XY plane, angle theta in 2D canvas maps to -theta in 3D!
       const safe3DAngle = -g.safeGapAngle;
+      const trackR = r + 0.38;
 
+      // Full circular reference track in front of the gear so the arc path is unmistakable
+      const trackMat = new THREE.MeshBasicMaterial({
+        color: 0x1e4f6e,
+        transparent: true,
+        opacity: 0.55,
+      });
+      const trackRing = new THREE.Mesh(new THREE.TorusGeometry(trackR, 0.045, 8, 48), trackMat);
+      trackRing.position.z = 0.28;
+      container.add(trackRing);
+
+      // Bright Cyan Good Window Arc (in front of wheel, zero occlusion)
+      const goodMat = new THREE.MeshBasicMaterial({ color: 0x4ef2ff });
       const goodArc = new THREE.Mesh(
-        new THREE.TorusGeometry(r + 0.38, 0.075, 8, 28, g.goodTolerance * 2),
-        this.mats.cyanGlow.clone()
+        new THREE.TorusGeometry(trackR, 0.11, 10, 32, g.goodTolerance * 2),
+        goodMat
       );
+      goodArc.position.z = 0.33;
       goodArc.rotation.z = safe3DAngle - g.goodTolerance;
       container.add(goodArc);
 
+      // Vibrant Violet Perfect Center Arc
+      const perfectMat = new THREE.MeshBasicMaterial({ color: 0xc08cff });
       const perfectArc = new THREE.Mesh(
-        new THREE.TorusGeometry(r + 0.38, 0.11, 8, 16, g.perfectTolerance * 2),
-        this.mats.violetGlow.clone()
+        new THREE.TorusGeometry(trackR, 0.15, 10, 18, g.perfectTolerance * 2),
+        perfectMat
       );
-      perfectArc.position.z = 0.04;
+      perfectArc.position.z = 0.37;
       perfectArc.rotation.z = safe3DAngle - g.perfectTolerance;
       container.add(perfectArc);
 
-      // Rotating gear wheel
+      // Decorative stone mounting ring behind gear
+      const stoneBacking = new THREE.Mesh(
+        new THREE.TorusGeometry(r * 1.04, 0.18, 8, 24),
+        this.mats.rock
+      );
+      stoneBacking.position.z = -0.28;
+      container.add(stoneBacking);
+
+      // Main Rotating Clockwork Gear Wheel
       const wheel = new THREE.Group();
       const rimMat = this.mats.metal.clone();
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.85, r * 0.14, 10, 28), rimMat);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.85, r * 0.14, 12, 32), rimMat);
       rim.castShadow = true;
       wheel.add(rim);
 
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.25, r * 0.25, 0.35, 16), this.mats.brass);
+      const brassRing = new THREE.Mesh(new THREE.TorusGeometry(r * 0.54, r * 0.055, 8, 24), this.mats.brass);
+      brassRing.position.z = 0.08;
+      wheel.add(brassRing);
+
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.24, r * 0.27, 0.42, 18), this.mats.brass);
       hub.rotation.x = Math.PI / 2;
       wheel.add(hub);
 
-      // 4 spokes
-      for (let s = 0; s < 4; s += 1) {
-        const spoke = new THREE.Mesh(new THREE.BoxGeometry(r * 1.65, r * 0.13, 0.16), rimMat);
-        spoke.rotation.z = (s * Math.PI) / 4;
+      for (let s = 0; s < 6; s += 1) {
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(r * 1.62, r * 0.11, 0.15), rimMat);
+        spoke.rotation.z = (s * Math.PI) / 6;
         wheel.add(spoke);
       }
 
-      // Extruded gear teeth
       for (let t = 0; t < g.teeth; t += 1) {
         const a = (t / g.teeth) * Math.PI * 2;
-        const tooth = new THREE.Mesh(new THREE.BoxGeometry(r * 0.22, r * 0.18, 0.24), rimMat);
+        const tooth = new THREE.Mesh(new THREE.BoxGeometry(r * 0.24, r * 0.19, 0.26), rimMat);
         tooth.position.set(Math.cos(a) * (r * 0.99), Math.sin(a) * (r * 0.99), 0);
         tooth.rotation.z = a;
         wheel.add(tooth);
       }
 
-      // Glowing amber pointer notch at local +X (angle 0)
-      const pointerMat = this.mats.amberGlow.clone();
-      const pointer = new THREE.Mesh(new THREE.ConeGeometry(r * 0.18, r * 0.42, 4), pointerMat);
+      // Crisp Glowing Amber Pointer Arrow rotating on the front plane (z = +0.36), tip touching trackR
+      const pointerMat = new THREE.MeshBasicMaterial({ color: 0xff9a2e });
+      const pointer = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 4), pointerMat);
       pointer.rotation.z = -Math.PI / 2;
-      pointer.position.set(r + 0.12, 0, 0.12);
+      pointer.position.set(r + 0.14, 0, 0.36);
       wheel.add(pointer);
 
       container.add(wheel);
 
-      // Freeze progress halo
       const freezeHalo = new THREE.Mesh(
-        new THREE.TorusGeometry(r * 0.48, 0.06, 8, 24),
+        new THREE.TorusGeometry(r * 0.46, 0.08, 10, 28),
         this.mats.tealGlow.clone()
       );
-      freezeHalo.position.z = 0.22;
+      freezeHalo.position.z = 0.26;
       freezeHalo.visible = false;
       container.add(freezeHalo);
 
+      // Dedicated front key light on each gear so teeth & brass shine cleanly
+      const gearLight = new THREE.PointLight(0x9be2ff, 2.2, 7.5, 1.5);
+      gearLight.position.set(0, 0.4, 2.2);
+      container.add(gearLight);
+
       group.add(container);
-      handles.gears.set(g.id, { wheel, rimMat, pointerMat, goodArc, freezeHalo });
+      handles.gears.set(g.id, { wheel, rimMat, pointerMat, goodMat, goodArc, freezeHalo });
     }
   }
 
@@ -350,51 +486,60 @@ export class WorldBuilder3D {
       const sy = to3DY(s.y);
 
       const pedestal = new THREE.Group();
-      pedestal.position.set(sx, sy, -0.55);
+      pedestal.position.set(sx, sy, -0.58);
 
-      // Pedestal column
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.46, 1.35, 8), this.mats.rock);
-      base.position.y = -0.15;
+      // Ornate octagonal stone & brass pedestal
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.56, 0.35, 8), this.mats.rock);
+      plinth.position.y = -0.62;
+      pedestal.add(plinth);
+
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 1.1, 8), this.mats.metal);
+      base.position.y = -0.05;
       base.castShadow = true;
       pedestal.add(base);
 
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.045, 8, 16), this.mats.brass);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.y = 0.48;
+      pedestal.add(collar);
+
       // Rotating shutter disc head
       const shutterHead = new THREE.Group();
-      shutterHead.position.y = 0.92;
+      shutterHead.position.y = 0.96;
 
       const ringMat = this.mats.violetGlow.clone();
-      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.06, 10, 24), ringMat);
+      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.065, 10, 28), ringMat);
       shutterHead.add(outerRing);
 
       const disc = new THREE.Group();
       for (let i = 0; i < 4; i += 1) {
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.08), this.mats.brass);
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.15, 0.09), this.mats.brass);
         const a = (i * Math.PI) / 2;
-        blade.position.set(Math.cos(a) * 0.25, Math.sin(a) * 0.25, 0);
+        blade.position.set(Math.cos(a) * 0.26, Math.sin(a) * 0.26, 0);
         blade.rotation.z = a;
         disc.add(blade);
       }
       const coreMat = this.mats.violetGlow.clone();
-      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), coreMat);
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), coreMat);
       disc.add(core);
 
       shutterHead.add(disc);
       pedestal.add(shutterHead);
 
-      const light = new THREE.PointLight(0x927aff, 1.2, 6, 1.6);
-      light.position.y = 0.92;
+      const light = new THREE.PointLight(0x927aff, 1.8, 7.5, 1.5);
+      light.position.y = 0.96;
       pedestal.add(light);
 
-      // Linkage rods to linked gears
+      // Energy conduit linkage rods to gears
       for (const gid of s.gearIds) {
         const g = sceneData.gears.find((item) => item.id === gid);
         if (!g) continue;
-        const start = new THREE.Vector3(0, 0.92, 0);
-        const end = new THREE.Vector3(to3DX(g.x) - sx, to3DY(g.y) - sy, -1.75 + 0.55);
+        const start = new THREE.Vector3(0, 0.96, 0);
+        const end = new THREE.Vector3(to3DX(g.x) - sx, (to3DY(g.y) - 1.35) - sy, -1.9 + 0.58);
         const curve = new THREE.LineCurve3(start, end);
         const rod = new THREE.Mesh(
-          new THREE.TubeGeometry(curve, 4, 0.04, 6, false),
-          this.mats.metal
+          new THREE.TubeGeometry(curve, 6, 0.048, 8, false),
+          this.mats.brass
         );
         pedestal.add(rod);
       }
@@ -414,52 +559,78 @@ export class WorldBuilder3D {
       const bridgeGroup = new THREE.Group();
       bridgeGroup.position.set(bx, by, 0);
 
-      // Stone anchor pylons flanking the chasm (matching reference image!)
-      for (const px of [-0.25, bw + 0.25]) {
-        for (const pz of [-1.05, 1.05]) {
-          const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.55, 0.45), this.mats.rock);
-          pylon.position.set(px, 0.55, pz);
+      // Carved stone-masonry bridge towers flanking the chasm (echoing reference image!)
+      for (const px of [-0.32, bw + 0.32]) {
+        for (const pz of [-1.15, 1.15]) {
+          const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.8, 0.55), this.mats.rock);
+          pylon.position.set(px, 0.65, pz);
           pylon.castShadow = true;
           bridgeGroup.add(pylon);
 
-          const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), this.mats.cyanGlow);
-          lantern.position.set(px, 1.4, pz);
+          const cap = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.45, 4), this.mats.snow);
+          cap.position.set(px, 1.78, pz);
+          cap.rotation.y = Math.PI / 4;
+          bridgeGroup.add(cap);
+
+          const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), this.mats.cyanGlow);
+          lantern.position.set(px, 2.08, pz);
           bridgeGroup.add(lantern);
         }
       }
 
-      // Twin suspension rope/steel cables spanning the chasm
-      for (const pz of [-1.05, 1.05]) {
+      // Twin parabolic suspension cables + vertical suspender ropes
+      for (const pz of [-1.15, 1.15]) {
         const curve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(-0.1, 1.2, pz),
-          new THREE.Vector3(bw * 0.25, 0.72, pz),
-          new THREE.Vector3(bw * 0.5, 0.55, pz),
-          new THREE.Vector3(bw * 0.75, 0.72, pz),
-          new THREE.Vector3(bw + 0.1, 1.2, pz),
+          new THREE.Vector3(-0.2, 1.45, pz),
+          new THREE.Vector3(bw * 0.25, 0.84, pz),
+          new THREE.Vector3(bw * 0.5, 0.62, pz),
+          new THREE.Vector3(bw * 0.75, 0.84, pz),
+          new THREE.Vector3(bw + 0.2, 1.45, pz),
         ]);
-        const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.035, 6, false), this.mats.metal);
+        const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 22, 0.042, 6, false), this.mats.metal);
         bridgeGroup.add(cable);
+
+        for (let r = 1; r <= 5; r += 1) {
+          const u = r / 6;
+          const pt = curve.getPoint(u);
+          const hangerH = Math.max(0.2, pt.y);
+          const hanger = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.018, 0.018, hangerH, 6),
+            this.mats.brass
+          );
+          hanger.position.set(pt.x, hangerH * 0.5, pz);
+          bridgeGroup.add(hanger);
+        }
       }
 
-      // Individual extending & locking planks/plates
+      // Extending & locking timber-and-steel bridge planks
       const segs = [];
       const segW = bw / b.segments;
-      const plankMat = this.mats.tealGlow.clone();
-      plankMat.color.setHex(0x215d78);
-      plankMat.emissive.setHex(0x166e75);
-      plankMat.emissiveIntensity = 0.6;
-
       for (let i = 0; i < b.segments; i += 1) {
+        const plankGroup = new THREE.Group();
+        const plankMat = this.mats.timber.clone();
+        plankMat.emissive.setHex(0x13605c);
+        plankMat.emissiveIntensity = 0.55;
+
         const plank = new THREE.Mesh(
-          new THREE.BoxGeometry(segW - 0.12, Math.max(0.28, bh * 0.7), 2.15),
-          plankMat.clone()
+          new THREE.BoxGeometry(segW - 0.1, Math.max(0.26, bh * 0.65), 2.25),
+          plankMat
         );
-        plank.position.set(i * segW + segW * 0.5, -Math.max(0.28, bh * 0.7) * 0.5, 0);
         plank.castShadow = true;
         plank.receiveShadow = true;
-        plank.visible = false;
-        bridgeGroup.add(plank);
-        segs.push(plank);
+        plankGroup.add(plank);
+
+        const trim = new THREE.Mesh(
+          new THREE.BoxGeometry(segW - 0.08, 0.08, 2.32),
+          this.mats.cyanGlow
+        );
+        trim.position.y = 0.12;
+        plankGroup.add(trim);
+
+        plankGroup.position.set(i * segW + segW * 0.5, -0.22, 0);
+        plankGroup.visible = false;
+        bridgeGroup.add(plankGroup);
+        segs.push({ group: plankGroup, mat: plankMat });
       }
 
       group.add(bridgeGroup);
@@ -476,11 +647,16 @@ export class WorldBuilder3D {
       const rig = new THREE.Group();
       rig.position.set(sx, sy, -0.4);
 
-      const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 0.65, 10), this.mats.metal);
+      const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 0.72, 12), this.mats.brass);
       housing.rotation.z = Math.PI / 2;
       rig.add(housing);
 
-      const spotLight = new THREE.SpotLight(0x88ebff, 48, range * 1.35, sp.halfSpread * 1.15, 0.5, 1.2);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.26, 16), this.mats.cyanGlow);
+      lens.rotation.y = Math.PI / 2;
+      lens.position.x = 0.36;
+      rig.add(lens);
+
+      const spotLight = new THREE.SpotLight(0x88ebff, 58, range * 1.4, sp.halfSpread * 1.15, 0.45, 1.15);
       spotLight.position.set(0, 0, 0);
       spotLight.castShadow = true;
       const target = new THREE.Object3D();
@@ -489,15 +665,14 @@ export class WorldBuilder3D {
       spotLight.target = target;
       rig.add(spotLight);
 
-      // Visible volumetric cone mesh
       const coneRadius = Math.tan(sp.halfSpread) * range;
-      const coneGeom = new THREE.ConeGeometry(coneRadius, range, 24, 1, true);
+      const coneGeom = new THREE.ConeGeometry(coneRadius, range, 28, 1, true);
       coneGeom.translate(0, -range * 0.5, 0);
-      coneGeom.rotateZ(Math.PI / 2); // Now points along +X when rotation.z = 0
+      coneGeom.rotateZ(Math.PI / 2);
       const coneMat = new THREE.MeshBasicMaterial({
         color: 0x68e1f2,
         transparent: true,
-        opacity: 0.14,
+        opacity: 0.16,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
@@ -518,16 +693,15 @@ export class WorldBuilder3D {
       const ch = to3DX(c.h);
 
       const mat = this.mats.snow.clone();
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(cw, ch, 2.3), mat);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(cw, ch, 2.4), mat);
       mesh.position.set(cx + cw * 0.5, cy - ch * 0.5, 0);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       group.add(mesh);
 
-      // Warning beacon crystal above avalanche zones
       const warnMat = this.mats.amberGlow.clone();
-      const warnDiamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), warnMat);
-      warnDiamond.position.set(cx + cw * 0.5, cy + 0.65, 0.4);
+      const warnDiamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), warnMat);
+      warnDiamond.position.set(cx + cw * 0.5, cy + 0.72, 0.4);
       warnDiamond.visible = false;
       group.add(warnDiamond);
 
@@ -544,7 +718,7 @@ export class WorldBuilder3D {
   _buildFallingIce(group, sceneData, handles) {
     for (const fi of sceneData.fallingIce) {
       const mat = this.mats.ice.clone();
-      const mesh = new THREE.Mesh(new THREE.ConeGeometry(to3DX(fi.w) * 0.6, to3DX(fi.h), 6), mat);
+      const mesh = new THREE.Mesh(new THREE.ConeGeometry(to3DX(fi.w) * 0.65, to3DX(fi.h), 6), mat);
       mesh.rotation.x = Math.PI;
       mesh.castShadow = true;
       group.add(mesh);
@@ -558,19 +732,23 @@ export class WorldBuilder3D {
       const cy = to3DY(cp.y + cp.h);
 
       const cairn = new THREE.Group();
-      cairn.position.set(cx, cy, -0.8);
+      cairn.position.set(cx, cy, -0.95);
 
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.7, 8), this.mats.metal);
-      pole.position.y = 0.85;
+      const stoneBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 0.35, 7), this.mats.rock);
+      stoneBase.position.y = 0.17;
+      cairn.add(stoneBase);
+
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.75, 8), this.mats.brass);
+      pole.position.y = 0.95;
       cairn.add(pole);
 
       const orbMat = this.mats.amberGlow.clone();
-      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), orbMat);
-      orb.position.y = 1.75;
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), orbMat);
+      orb.position.y = 1.9;
       cairn.add(orb);
 
-      const light = new THREE.PointLight(0xffb45c, 1.0, 4.5);
-      light.position.y = 1.75;
+      const light = new THREE.PointLight(0xffb45c, 1.4, 5.5);
+      light.position.y = 1.9;
       cairn.add(light);
 
       group.add(cairn);
@@ -584,39 +762,71 @@ export class WorldBuilder3D {
     const ey = to3DY(eg.y + eg.h);
 
     const arch = new THREE.Group();
-    arch.position.set(ex, ey, -0.35);
+    arch.position.set(ex, ey, -0.3);
 
-    // Carved mountain stone portal (directly echoing the uploaded reference image!)
-    const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 3.1, 1.1), this.mats.rock);
-    leftPillar.position.set(-1.0, 1.55, 0);
+    // Carved stone mountain sanctuary gate (directly matching the reference image's carved stone portal!)
+    const step1 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.22, 1.8), this.mats.rock);
+    step1.position.set(0, 0.11, 0.25);
+    arch.add(step1);
+
+    const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.75, 3.3, 1.25), this.mats.rock);
+    leftPillar.position.set(-1.12, 1.65, 0);
     leftPillar.castShadow = true;
     arch.add(leftPillar);
 
-    const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 3.1, 1.1), this.mats.rock);
-    rightPillar.position.set(1.0, 1.55, 0);
+    const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(0.75, 3.3, 1.25), this.mats.rock);
+    rightPillar.position.set(1.12, 1.65, 0);
     rightPillar.castShadow = true;
     arch.add(rightPillar);
 
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.75, 1.25), this.mats.rock);
-    lintel.position.set(0, 3.15, 0);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.85, 1.4), this.mats.rock);
+    lintel.position.set(0, 3.4, 0);
     lintel.castShadow = true;
     arch.add(lintel);
+
+    const roofSnow = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.26, 1.48), this.mats.snow);
+    roofSnow.position.set(0, 3.92, 0);
+    arch.add(roofSnow);
 
     const portalMat = new THREE.MeshBasicMaterial({
       color: 0x68e1f2,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.72,
       side: THREE.DoubleSide,
     });
-    const portal = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 2.7), portalMat);
-    portal.position.set(0, 1.4, -0.1);
+    const portal = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 2.85), portalMat);
+    portal.position.set(0, 1.55, -0.08);
     arch.add(portal);
 
-    const beaconLight = new THREE.PointLight(0x29c9b5, 3.5, 9);
-    beaconLight.position.set(0, 1.8, 0.6);
+    // Swirling dual portal rings
+    const ringOuter = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.045, 8, 28), this.mats.tealGlow);
+    ringOuter.position.set(0, 1.6, 0.08);
+    arch.add(ringOuter);
+
+    const ringInner = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.035, 8, 24), this.mats.violetGlow);
+    ringInner.position.set(0, 1.6, 0.14);
+    arch.add(ringInner);
+
+    // Tall vertical aurora extraction beacon above the sanctuary
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.75, 14, 14, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x29c9b5,
+        transparent: true,
+        opacity: 0.14,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    beam.position.set(0, 10.5, 0);
+    arch.add(beam);
+
+    const beaconLight = new THREE.PointLight(0x29c9b5, 4.2, 11);
+    beaconLight.position.set(0, 1.9, 0.8);
     arch.add(beaconLight);
 
     group.add(arch);
-    handles.exitPortal = { portal, beaconLight };
+    handles.exitPortal = { portal, ringOuter, ringInner, beaconLight };
   }
 }

@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three.module.js';
 
 /**
- * Builds an attractive, sculpted 3D alpine expedition protagonist ("Lyra")
- * with expressive facial features, flowing auburn ponytail, fur-lined hood,
- * tailored expedition parka, climbing harness, articulated limbs, glowing
- * stroboscope staff, and multi-segment billowing expedition cloak.
+ * High-detail 3D Alpine Vanguard ("Lyra") featuring sculpted facial proportions,
+ * layered hair & 3-segment animated ponytail, plush fur-trimmed collar, tailored
+ * quilted expedition coat with flared hem, brass harness & chronometer, gyroscopic
+ * stroboscope crystal staff, and 6-segment aurora cloak.
  */
 export class CharacterRig3D {
   constructor() {
@@ -13,252 +13,360 @@ export class CharacterRig3D {
     this.root.add(this.bodyPivot);
 
     this.cloakSegments = [];
+    this.tailSegments = [];
+    this.gyroRings = [];
     this._buildRig();
   }
 
   _buildRig() {
     const skinMat = new THREE.MeshStandardMaterial({
-      color: 0xf4cab3,
-      roughness: 0.48,
+      color: 0xf7cfba,
+      roughness: 0.42,
       metalness: 0.02,
     });
+    const blushMat = new THREE.MeshStandardMaterial({
+      color: 0xec8e84,
+      roughness: 0.55,
+      transparent: true,
+      opacity: 0.45,
+    });
     const hairMat = new THREE.MeshStandardMaterial({
-      color: 0x3b1f1a,
-      roughness: 0.42,
-      metalness: 0.08,
+      color: 0x42201b,
+      roughness: 0.34,
+      metalness: 0.14,
     });
     const parkaMainMat = new THREE.MeshStandardMaterial({
-      color: 0xeaf6fb,
-      roughness: 0.55,
-      metalness: 0.05,
+      color: 0xf0f9fd,
+      roughness: 0.46,
+      metalness: 0.06,
     });
     const parkaTealMat = new THREE.MeshStandardMaterial({
-      color: 0x1a7f8e,
-      roughness: 0.45,
+      color: 0x167d8e,
+      roughness: 0.36,
+      metalness: 0.2,
+    });
+    const skirtMat = new THREE.MeshStandardMaterial({
+      color: 0x113d56,
+      roughness: 0.5,
       metalness: 0.12,
+      side: THREE.DoubleSide,
     });
     const pantsMat = new THREE.MeshStandardMaterial({
-      color: 0x142638,
-      roughness: 0.65,
-      metalness: 0.05,
+      color: 0x122233,
+      roughness: 0.62,
+      metalness: 0.06,
     });
     const bootMat = new THREE.MeshStandardMaterial({
-      color: 0x1e1819,
-      roughness: 0.48,
-      metalness: 0.18,
+      color: 0x1a1518,
+      roughness: 0.38,
+      metalness: 0.25,
     });
     const furMat = new THREE.MeshStandardMaterial({
-      color: 0xd9e8ef,
-      roughness: 0.92,
+      color: 0xe6f2f8,
+      roughness: 0.94,
       metalness: 0,
     });
     const goldMat = new THREE.MeshStandardMaterial({
-      color: 0xffb45c,
-      roughness: 0.25,
-      metalness: 0.85,
-      emissive: 0x3b2204,
+      color: 0xffc069,
+      roughness: 0.22,
+      metalness: 0.92,
+      emissive: 0x472804,
       emissiveIntensity: 0.35,
     });
-    const cloakMat = new THREE.MeshStandardMaterial({
-      color: 0x5c3e9e,
-      roughness: 0.68,
-      metalness: 0.05,
+    const cloakOuterMat = new THREE.MeshStandardMaterial({
+      color: 0x5c3ea8,
+      roughness: 0.58,
+      metalness: 0.1,
+      side: THREE.DoubleSide,
+    });
+    const cloakTrimMat = new THREE.MeshStandardMaterial({
+      color: 0x29c9b5,
+      emissive: 0x14665d,
+      emissiveIntensity: 0.45,
+      roughness: 0.42,
       side: THREE.DoubleSide,
     });
     const cyanGlowMat = new THREE.MeshStandardMaterial({
-      color: 0x68e1f2,
+      color: 0x7ef0ff,
       emissive: 0x29c9b5,
-      emissiveIntensity: 1.4,
-      roughness: 0.15,
-      metalness: 0.2,
+      emissiveIntensity: 2.1,
+      roughness: 0.12,
+      metalness: 0.25,
     });
 
     // === HIPS & LEGS ===
     this.hips = new THREE.Group();
-    this.hips.position.y = 0.78;
+    this.hips.position.y = 0.8;
     this.bodyPivot.add(this.hips);
 
     this.leftLeg = this._createLeg(pantsMat, bootMat, furMat, goldMat);
-    this.leftLeg.hip.position.set(0, 0, 0.11);
+    this.leftLeg.hip.position.set(0, 0, 0.105);
     this.hips.add(this.leftLeg.hip);
 
     this.rightLeg = this._createLeg(pantsMat, bootMat, furMat, goldMat);
-    this.rightLeg.hip.position.set(0, 0, -0.11);
+    this.rightLeg.hip.position.set(0, 0, -0.105);
     this.hips.add(this.rightLeg.hip);
 
-    // === TORSO / TAILORED EXPEDITION JACKET ===
+    // === TORSO & TAILORED EXPEDITION COAT ===
     this.torso = new THREE.Group();
     this.torso.position.y = 0.04;
     this.hips.add(this.torso);
 
-    // Waist & ribcage silhouette (tapered athletic feminine proportions)
-    const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.17, 0.22, 14), parkaTealMat);
-    waist.position.y = 0.12;
-    waist.scale.set(0.88, 1, 1.12);
+    // Flared expedition coat hem / skirt around hips
+    const coatHem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.26, 0.28, 18, 1, true),
+      skirtMat
+    );
+    coatHem.position.y = -0.04;
+    coatHem.scale.set(0.88, 1, 1.12);
+    coatHem.castShadow = true;
+    this.torso.add(coatHem);
+
+    const coatGoldBorder = new THREE.Mesh(
+      new THREE.TorusGeometry(0.24, 0.012, 8, 22),
+      goldMat
+    );
+    coatGoldBorder.rotation.x = Math.PI / 2;
+    coatGoldBorder.position.y = -0.175;
+    coatGoldBorder.scale.set(0.88, 1.12, 1);
+    this.torso.add(coatGoldBorder);
+
+    // Tapered waist & sculpted upper bodice
+    const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.165, 0.22, 16), parkaTealMat);
+    waist.position.y = 0.13;
+    waist.scale.set(0.86, 1, 1.12);
     waist.castShadow = true;
     this.torso.add(waist);
 
-    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.145, 0.28, 14), parkaMainMat);
-    chest.position.y = 0.35;
+    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.178, 0.14, 0.28, 16), parkaMainMat);
+    chest.position.y = 0.36;
     chest.scale.set(0.92, 1, 1.18);
     chest.castShadow = true;
     this.torso.add(chest);
 
-    // Gold expedition belt + buckle
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.162, 0.165, 0.055, 14), bootMat);
-    belt.position.y = 0.06;
-    belt.scale.set(0.92, 1, 1.14);
+    // Sculpted teal shoulder pauldrons & lapel trim
+    for (const side of [-1, 1]) {
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10), parkaTealMat);
+      pauldron.position.set(0.01, 0.45, side * 0.2);
+      pauldron.scale.set(1.1, 0.78, 0.9);
+      pauldron.castShadow = true;
+      this.torso.add(pauldron);
+    }
+
+    // Belt + Gold Filigree Buckle + Pocket Chronometer
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.158, 0.162, 0.055, 16), bootMat);
+    belt.position.y = 0.08;
+    belt.scale.set(0.9, 1, 1.14);
     this.torso.add(belt);
 
-    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.08), goldMat);
-    buckle.position.set(0.14, 0.06, 0);
+    const buckle = new THREE.Mesh(new THREE.OctahedronGeometry(0.042, 0), goldMat);
+    buckle.position.set(0.145, 0.08, 0);
+    buckle.scale.set(0.5, 1, 1.2);
     this.torso.add(buckle);
 
-    // Fur collar framing neck & shoulders
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.052, 10, 18), furMat);
-    collar.rotation.x = Math.PI / 2;
-    collar.position.set(-0.01, 0.51, 0);
-    collar.castShadow = true;
-    this.torso.add(collar);
+    const chrono = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.02, 12), cyanGlowMat);
+    chrono.rotation.x = Math.PI / 2;
+    chrono.position.set(0.1, 0.06, 0.15);
+    this.torso.add(chrono);
 
-    // Compact expedition backpack + coiled climbing rope
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.32, 0.24), parkaTealMat);
+    // Plush Multi-Cluster Fur Collar
+    for (let i = 0; i < 10; i += 1) {
+      const a = (i / 10) * Math.PI * 2;
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), furMat);
+      puff.position.set(Math.cos(a) * 0.14, 0.51 + (i % 2) * 0.012, Math.sin(a) * 0.16);
+      puff.castShadow = true;
+      this.torso.add(puff);
+    }
+
+    // Compact Sleek Expedition Backpack + Coiled Gold Rope + Glowing Core
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.31, 0.23), parkaTealMat);
     pack.position.set(-0.18, 0.31, 0);
     pack.castShadow = true;
     this.torso.add(pack);
 
-    const ropeCoil = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.02, 8, 16), goldMat);
+    const packCore = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.05, 12), cyanGlowMat);
+    packCore.rotation.z = Math.PI / 2;
+    packCore.position.set(-0.27, 0.35, 0);
+    this.torso.add(packCore);
+
+    const ropeCoil = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.018, 8, 16), goldMat);
     ropeCoil.rotation.y = Math.PI / 2;
-    ropeCoil.position.set(-0.275, 0.26, 0);
+    ropeCoil.position.set(-0.275, 0.22, 0);
     this.torso.add(ropeCoil);
 
-    // === MULTI-SEGMENT FLOWING EXPEDITION CLOAK & SCARF ===
+    // === 6-SEGMENT FLOWING AURORA CLOAK ===
     let parentLink = this.torso;
-    let offsetY = 0.47;
+    let offsetY = 0.48;
     let offsetX = -0.14;
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 6; i += 1) {
       const segPivot = new THREE.Group();
       segPivot.position.set(offsetX, offsetY, 0);
+      const widthZ = 0.28 + i * 0.032;
       const segMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(0.03, 0.22, 0.28 + i * 0.03),
-        cloakMat
+        new THREE.BoxGeometry(0.025, 0.165, widthZ),
+        i === 5 ? cloakTrimMat : cloakOuterMat
       );
-      segMesh.position.y = -0.11;
+      segMesh.position.y = -0.082;
       segMesh.castShadow = true;
       segPivot.add(segMesh);
       parentLink.add(segPivot);
       this.cloakSegments.push(segPivot);
       parentLink = segPivot;
-      offsetY = -0.2;
+      offsetY = -0.15;
       offsetX = 0;
     }
 
-    // === HEAD & EXPRESSIVE FACE ===
+    // === HEAD & SCULPTED EXPRESSIVE FACE ===
     this.headGroup = new THREE.Group();
     this.headGroup.position.set(0.02, 0.56, 0);
     this.torso.add(this.headGroup);
 
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.09, 10), skinMat);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.058, 0.1, 12), skinMat);
     neck.position.y = 0.02;
     this.headGroup.add(neck);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 18, 16), skinMat);
-    head.position.y = 0.14;
-    head.scale.set(0.96, 1.08, 0.92);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.136, 22, 18), skinMat);
+    head.position.y = 0.145;
+    head.scale.set(0.96, 1.09, 0.91);
     head.castShadow = true;
     this.headGroup.add(head);
 
-    // Subtle rosy cheek blush accents & sculpted nose
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.045, 6), skinMat);
+    // Soft sculpted cheeks & nose & warm lips
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.042, 8), skinMat);
     nose.rotation.z = -Math.PI / 2;
-    nose.position.set(0.13, 0.135, 0);
+    nose.position.set(0.13, 0.138, 0);
     this.headGroup.add(nose);
 
-    // Expressive eyes
+    const lips = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.012, 0.042), blushMat);
+    lips.position.set(0.122, 0.098, 0);
+    this.headGroup.add(lips);
+
+    for (const side of [-1, 1]) {
+      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), blushMat);
+      cheek.position.set(0.105, 0.122, side * 0.062);
+      cheek.scale.set(0.5, 0.7, 1);
+      this.headGroup.add(cheek);
+    }
+
+    // Luminous Expressive Eyes + Lashes + Brows
     const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const irisMat = new THREE.MeshBasicMaterial({ color: 0x3bd8ec });
-    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x091a28 });
+    const irisMat = new THREE.MeshBasicMaterial({ color: 0x3de8ff });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x071a2b });
+    const lashMat = new THREE.MeshBasicMaterial({ color: 0x24100d });
 
     for (const side of [-1, 1]) {
       const eyeGroup = new THREE.Group();
-      eyeGroup.position.set(0.112, 0.155, side * 0.048);
+      eyeGroup.position.set(0.112, 0.16, side * 0.048);
 
-      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), eyeWhiteMat);
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 12), eyeWhiteMat);
       sclera.scale.set(0.55, 1, 1);
       eyeGroup.add(sclera);
 
-      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 10), irisMat);
+      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 12), irisMat);
       iris.position.x = 0.01;
       eyeGroup.add(iris);
 
-      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 8), pupilMat);
-      pupil.position.x = 0.016;
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 10), pupilMat);
+      pupil.position.x = 0.017;
       eyeGroup.add(pupil);
 
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.008, 0.036), hairMat);
-      brow.position.set(0.006, 0.03, 0);
-      brow.rotation.x = side * -0.14;
+      const glint = new THREE.Mesh(new THREE.SphereGeometry(0.004, 6, 6), eyeWhiteMat);
+      glint.position.set(0.021, 0.007, side * 0.005);
+      eyeGroup.add(glint);
+
+      const lash = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.007, 0.042), lashMat);
+      lash.position.set(0.011, 0.019, 0);
+      eyeGroup.add(lash);
+
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.008, 0.04), hairMat);
+      brow.position.set(0.008, 0.033, 0);
+      brow.rotation.x = side * -0.15;
       eyeGroup.add(brow);
 
       this.headGroup.add(eyeGroup);
     }
 
-    // Swept Hair & Forehead Goggles + Fur-Lined Hood
+    // Layered Hair Crown + Swept Side Locks
     const hairCrown = new THREE.Mesh(
-      new THREE.SphereGeometry(0.142, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      new THREE.SphereGeometry(0.145, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.64),
       hairMat
     );
-    hairCrown.position.set(-0.015, 0.155, 0);
-    hairCrown.rotation.z = 0.25;
+    hairCrown.position.set(-0.016, 0.16, 0);
+    hairCrown.rotation.z = 0.28;
     this.headGroup.add(hairCrown);
 
-    // Swept side bangs framing the face
     for (const side of [-1, 1]) {
-      const bang = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.09, 4, 8), hairMat);
-      bang.position.set(0.075, 0.165, side * 0.088);
-      bang.rotation.z = -0.35;
-      bang.rotation.x = side * 0.22;
+      const bang = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.11, 6, 10), hairMat);
+      bang.position.set(0.078, 0.16, side * 0.09);
+      bang.rotation.z = -0.32;
+      bang.rotation.x = side * 0.24;
       this.headGroup.add(bang);
+
+      const sideCurl = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.09, 6, 8), hairMat);
+      sideCurl.position.set(0.04, 0.09, side * 0.11);
+      sideCurl.rotation.z = -0.15;
+      this.headGroup.add(sideCurl);
     }
 
-    // Dynamic Ponytail
-    this.ponytail = new THREE.Group();
-    this.ponytail.position.set(-0.13, 0.18, 0);
-    const tailMesh = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.26, 10), hairMat);
-    tailMesh.rotation.z = Math.PI * 0.72;
-    tailMesh.position.set(-0.1, -0.06, 0);
-    this.ponytail.add(tailMesh);
-    this.headGroup.add(this.ponytail);
+    // 3-Segment Flowing Ponytail with Gold Hair Clasp
+    const hairClasp = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.012, 8, 14), goldMat);
+    hairClasp.position.set(-0.13, 0.19, 0);
+    hairClasp.rotation.y = Math.PI / 2;
+    this.headGroup.add(hairClasp);
 
-    // Glowing Alpine Visor Goggles resting on forehead
-    const goggleStrap = new THREE.Mesh(new THREE.TorusGeometry(0.138, 0.014, 8, 18), bootMat);
+    let hairParent = this.headGroup;
+    let hOffX = -0.14;
+    let hOffY = 0.19;
+    for (let i = 0; i < 3; i += 1) {
+      const pSeg = new THREE.Group();
+      pSeg.position.set(hOffX, hOffY, 0);
+      const lock = new THREE.Mesh(
+        new THREE.ConeGeometry(0.048 - i * 0.012, 0.16, 10),
+        hairMat
+      );
+      lock.rotation.z = Math.PI * 0.88;
+      lock.position.set(-0.07, -0.05, 0);
+      pSeg.add(lock);
+      hairParent.add(pSeg);
+      this.tailSegments.push(pSeg);
+      hairParent = pSeg;
+      hOffX = -0.11;
+      hOffY = -0.09;
+    }
+
+    // Glowing Alpine Visor Goggles + Brass Side Mounts
+    const goggleStrap = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.014, 8, 22), bootMat);
     goggleStrap.rotation.y = Math.PI / 2;
     goggleStrap.rotation.x = Math.PI / 2;
-    goggleStrap.position.set(0, 0.22, 0);
+    goggleStrap.position.set(0, 0.225, 0);
     this.headGroup.add(goggleStrap);
 
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.042, 0.14), cyanGlowMat);
-    visor.position.set(0.115, 0.22, 0);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.046, 0.155), cyanGlowMat);
+    visor.position.set(0.116, 0.225, 0);
     this.headGroup.add(visor);
 
-    // === ARMS + STROBOSCOPE BEACON STAFF ===
+    // === ARMS + GYROSCOPIC STROBOSCOPE STAFF ===
     this.leftArm = this._createArm(parkaMainMat, parkaTealMat, bootMat, false);
-    this.leftArm.shoulder.position.set(0, 0.45, 0.2);
+    this.leftArm.shoulder.position.set(0, 0.45, 0.205);
     this.torso.add(this.leftArm.shoulder);
 
     this.rightArm = this._createArm(parkaMainMat, parkaTealMat, bootMat, true, goldMat, cyanGlowMat);
-    this.rightArm.shoulder.position.set(0, 0.45, -0.2);
+    this.rightArm.shoulder.position.set(0, 0.45, -0.205);
     this.torso.add(this.rightArm.shoulder);
 
-    // Warm character rim & lantern glow
-    this.lanternLight = new THREE.PointLight(0x68e1f2, 2.6, 7.5, 1.5);
-    this.lanternLight.position.set(0.35, 1.25, 0.55);
+    // Hero 3-point glow (warm face fill + cyan crystal aura)
+    this.faceFill = new THREE.PointLight(0xffdfc4, 1.35, 3.8, 1.6);
+    this.faceFill.position.set(0.55, 1.55, 0.75);
+    this.root.add(this.faceFill);
+
+    this.lanternLight = new THREE.PointLight(0x68e1f2, 2.8, 8.5, 1.4);
+    this.lanternLight.position.set(0.45, 1.25, 0.55);
     this.root.add(this.lanternLight);
   }
 
   _createLeg(pantsMat, bootMat, furMat, goldMat) {
     const hip = new THREE.Group();
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.24, 6, 10), pantsMat);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.25, 8, 12), pantsMat);
     thigh.position.y = -0.18;
     thigh.castShadow = true;
     hip.add(thigh);
@@ -267,22 +375,22 @@ export class CharacterRig3D {
     knee.position.y = -0.37;
     hip.add(knee);
 
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.22, 6, 10), pantsMat);
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.22, 8, 12), pantsMat);
     shin.position.y = -0.15;
     shin.castShadow = true;
     knee.add(shin);
 
-    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.074, 0.07, 10), furMat);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.072, 0.08, 12), furMat);
     cuff.position.y = -0.24;
     knee.add(cuff);
 
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.11, 0.13), bootMat);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.115, 0.13), bootMat);
     boot.position.set(0.04, -0.33, 0);
     boot.castShadow = true;
     knee.add(boot);
 
-    const crampon = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.02, 0.135), goldMat);
-    crampon.position.set(0.04, -0.385, 0);
+    const crampon = new THREE.Mesh(new THREE.BoxGeometry(0.235, 0.022, 0.135), goldMat);
+    crampon.position.set(0.04, -0.39, 0);
     knee.add(crampon);
 
     return { hip, knee };
@@ -290,7 +398,7 @@ export class CharacterRig3D {
 
   _createArm(parkaMat, trimMat, gloveMat, hasLantern, goldMat, glowMat) {
     const shoulder = new THREE.Group();
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.19, 6, 10), parkaMat);
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.19, 8, 12), parkaMat);
     upper.position.y = -0.14;
     upper.castShadow = true;
     shoulder.add(upper);
@@ -299,26 +407,36 @@ export class CharacterRig3D {
     elbow.position.y = -0.27;
     shoulder.add(elbow);
 
-    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, 0.17, 6, 10), trimMat);
+    const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.046, 0.17, 8, 12), trimMat);
     forearm.position.y = -0.12;
     forearm.castShadow = true;
     elbow.add(forearm);
 
-    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 10), gloveMat);
+    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 10), gloveMat);
     glove.position.y = -0.24;
     elbow.add(glove);
 
     if (hasLantern) {
-      // Sleek Alpine Stroboscope Beacon Staff
-      const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.015, 0.72, 8), goldMat);
-      staff.rotation.z = Math.PI / 2.2;
-      staff.position.set(0.14, -0.24, 0);
+      // Ornate Gyroscopic Stroboscope Crystal Staff
+      const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.015, 0.85, 10), goldMat);
+      staff.rotation.z = Math.PI / 2.15;
+      staff.position.set(0.18, -0.24, 0);
       elbow.add(staff);
 
-      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.068, 0), glowMat);
-      crystal.position.set(0.49, -0.19, 0);
-      elbow.add(crystal);
+      const crystalHead = new THREE.Group();
+      crystalHead.position.set(0.6, -0.18, 0);
+
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.078, 0), glowMat);
+      crystalHead.add(crystal);
       this.staffCrystal = crystal;
+
+      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.01, 8, 20), goldMat);
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.008, 8, 20), glowMat);
+      ring2.rotation.x = Math.PI / 2;
+      crystalHead.add(ring1, ring2);
+      this.gyroRings.push(ring1, ring2);
+
+      elbow.add(crystalHead);
     }
 
     return { shoulder, elbow };
@@ -328,7 +446,6 @@ export class CharacterRig3D {
     const state = player.anim.state;
     const t = player.anim.time;
 
-    // Smooth facing rotation (+X right, -X left)
     const targetRotY = player.facing >= 0 ? 0 : Math.PI;
     let diff = targetRotY - this.bodyPivot.rotation.y;
     while (diff > Math.PI) diff -= Math.PI * 2;
@@ -391,10 +508,10 @@ export class CharacterRig3D {
       rKnee = 0.6;
       torsoLean = -0.2;
     } else if (state === 'flash' || state === 'interact') {
-      rArm = 1.65;
+      rArm = 1.7;
       rElbow = 0.1;
       lArm = -0.35;
-      torsoLean = -0.1;
+      torsoLean = -0.12;
     } else if (state === 'hurt') {
       torsoLean = 0.32;
       lArm = -0.6;
@@ -410,7 +527,7 @@ export class CharacterRig3D {
 
     if (state !== 'death') {
       this.hips.rotation.z = 0;
-      this.hips.position.y = 0.78 + bob;
+      this.hips.position.y = 0.8 + bob;
     }
 
     this.torso.rotation.z = torsoLean;
@@ -423,20 +540,28 @@ export class CharacterRig3D {
     this.leftArm.elbow.rotation.z = lElbow;
     this.rightArm.elbow.rotation.z = rElbow;
 
-    // Flowing cape & ponytail physics simulation
-    const speedFactor = Math.min(1.2, Math.abs(player.vx) / 280);
+    const speedFactor = Math.min(1.25, Math.abs(player.vx) / 260);
     const windBias = (windForce * player.facing) * -0.004;
-    this.ponytail.rotation.z = -0.18 - speedFactor * 0.45 + Math.sin(t * 7) * 0.08;
+
+    this.tailSegments.forEach((seg, idx) => {
+      seg.rotation.z = (idx === 0 ? -0.12 - speedFactor * 0.35 : 0.08) + Math.sin(t * 7.5 - idx) * 0.1;
+    });
 
     this.cloakSegments.forEach((seg, idx) => {
-      const wave = Math.sin(t * 6.5 - idx * 0.9) * (0.08 + speedFactor * 0.14);
-      const lift = idx === 0 ? -0.16 - speedFactor * 0.42 + windBias : -0.06 + wave;
+      const wave = Math.sin(t * 7.0 - idx * 0.85) * (0.07 + speedFactor * 0.14);
+      const lift = idx === 0 ? -0.18 - speedFactor * 0.44 + windBias : -0.05 + wave;
       seg.rotation.z = lift;
     });
 
     if (this.staffCrystal) {
-      this.staffCrystal.rotation.y += dt * 2.5;
-      this.staffCrystal.material.emissiveIntensity = state === 'flash' ? 4.0 : 1.4;
+      this.staffCrystal.rotation.y += dt * 3.0;
+      this.staffCrystal.material.emissiveIntensity = state === 'flash' ? 5.0 : 2.1;
+    }
+    if (this.gyroRings.length === 2) {
+      this.gyroRings[0].rotation.x += dt * 3.4;
+      this.gyroRings[0].rotation.y += dt * 1.8;
+      this.gyroRings[1].rotation.z -= dt * 4.2;
+      this.gyroRings[1].rotation.y += dt * 2.2;
     }
   }
 }

@@ -1,14 +1,14 @@
 import * as THREE from '../vendor/three.module.js';
 
-function makeCanvas(size = 256) {
+function makeCanvas(size = 512) {
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
   return { canvas: c, ctx: c.getContext('2d') };
 }
 
-function deterministicNoise(x, y, seed = 13) {
-  const n = Math.sin(x * 12.9898 + y * 78.233 + seed * 37.719) * 43758.5453;
+function hash2(x, y, seed = 13) {
+  const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
   return n - Math.floor(n);
 }
 
@@ -24,89 +24,132 @@ export class TextureFactory {
       ...this._createIceTextures(),
       ...this._createSnowTextures(),
       ...this._createMetalTextures(),
+      ...this._createTimberTextures(),
       snowParticle: this._createParticleTexture(),
+      glowSprite: this._createGlowTexture(),
     };
     return this.textures;
   }
 
   _createRockTextures() {
-    const size = 256;
+    const size = 512;
     const { canvas: colC, ctx: col } = makeCanvas(size);
     const { canvas: bumpC, ctx: bump } = makeCanvas(size);
+    const { canvas: roughC, ctx: rough } = makeCanvas(size);
 
-    col.fillStyle = '#1b2b3a';
+    col.fillStyle = '#142230';
     col.fillRect(0, 0, size, size);
-    bump.fillStyle = '#808080';
+    bump.fillStyle = '#707070';
     bump.fillRect(0, 0, size, size);
+    rough.fillStyle = '#dcdcdc';
+    rough.fillRect(0, 0, size, size);
 
-    // Craggy strata and frost veins
-    for (let i = 0; i < 420; i += 1) {
-      const x = deterministicNoise(i, 1, 7) * size;
-      const y = deterministicNoise(i, 2, 11) * size;
-      const w = 10 + deterministicNoise(i, 3, 19) * 38;
-      const h = 4 + deterministicNoise(i, 4, 23) * 16;
-      const shade = Math.floor(24 + deterministicNoise(i, 5, 29) * 42);
-      col.fillStyle = `rgb(${shade}, ${shade + 14}, ${shade + 26})`;
+    // Chiseled alpine masonry / stratified granite blocks
+    const rows = 8;
+    const rowH = size / rows;
+    for (let r = 0; r < rows; r += 1) {
+      const cols = 4 + (r % 2);
+      const colW = size / cols;
+      const offset = (r % 2) * (colW * 0.5);
+      for (let c = -1; c <= cols; c += 1) {
+        const x = c * colW + offset;
+        const y = r * rowH;
+        const v = hash2(c, r, 7);
+        const shade = Math.floor(24 + v * 32);
+        col.fillStyle = `rgb(${shade}, ${shade + 13}, ${shade + 25})`;
+        col.fillRect(x + 2, y + 2, colW - 4, rowH - 4);
+
+        const b = Math.floor(115 + v * 105);
+        bump.fillStyle = `rgb(${b},${b},${b})`;
+        bump.fillRect(x + 3, y + 3, colW - 6, rowH - 6);
+
+        col.strokeStyle = 'rgba(4, 12, 20, 0.72)';
+        col.lineWidth = 3;
+        col.strokeRect(x + 1, y + 1, colW - 2, rowH - 2);
+      }
+    }
+
+    // Craggy rock facets & frost dusting
+    for (let i = 0; i < 900; i += 1) {
+      const x = hash2(i, 1, 19) * size;
+      const y = hash2(i, 2, 23) * size;
+      const w = 6 + hash2(i, 3, 29) * 28;
+      const h = 3 + hash2(i, 4, 31) * 14;
+      const bright = hash2(i, 5, 37);
+      col.fillStyle = bright > 0.75
+        ? 'rgba(186, 224, 245, 0.22)'
+        : `rgba(${18 + Math.floor(bright * 40)}, ${32 + Math.floor(bright * 45)}, ${48 + Math.floor(bright * 55)}, 0.42)`;
       col.fillRect(x, y, w, h);
 
-      const bVal = Math.floor(85 + deterministicNoise(i, 6, 31) * 140);
-      bump.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
+      const bv = Math.floor(70 + bright * 165);
+      bump.fillStyle = `rgba(${bv},${bv},${bv},0.65)`;
       bump.fillRect(x, y, w, h);
     }
 
-    // Wind-blown snow streaks trapped in rock ledges
-    col.fillStyle = 'rgba(218, 238, 248, 0.32)';
-    for (let i = 0; i < 70; i += 1) {
-      const x = deterministicNoise(i, 9, 41) * size;
-      const y = deterministicNoise(i, 10, 43) * size;
-      col.fillRect(x, y, 16 + (i % 24), 2.5);
+    // Glossy ice glaze patches in crevices
+    for (let i = 0; i < 80; i += 1) {
+      const x = hash2(i, 7, 41) * size;
+      const y = hash2(i, 8, 43) * size;
+      const rad = 12 + hash2(i, 9, 47) * 28;
+      rough.fillStyle = 'rgba(55, 55, 55, 0.65)';
+      rough.beginPath();
+      rough.arc(x, y, rad, 0, Math.PI * 2);
+      rough.fill();
     }
 
     const rockColor = new THREE.CanvasTexture(colC);
     const rockBump = new THREE.CanvasTexture(bumpC);
-    [rockColor, rockBump].forEach((t) => {
+    const rockRough = new THREE.CanvasTexture(roughC);
+    [rockColor, rockBump, rockRough].forEach((t) => {
       t.wrapS = THREE.RepeatWrapping;
       t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(2, 2);
     });
     rockColor.colorSpace = THREE.SRGBColorSpace;
-    return { rockColor, rockBump };
+    return { rockColor, rockBump, rockRough };
   }
 
   _createIceTextures() {
-    const size = 256;
+    const size = 512;
     const { canvas: colC, ctx: col } = makeCanvas(size);
     const { canvas: bumpC, ctx: bump } = makeCanvas(size);
 
     const grad = col.createLinearGradient(0, 0, size, size);
-    grad.addColorStop(0, '#164A68');
-    grad.addColorStop(0.5, '#1D5E82');
-    grad.addColorStop(1, '#0F3650');
+    grad.addColorStop(0, '#0f3954');
+    grad.addColorStop(0.45, '#1d658c');
+    grad.addColorStop(0.8, '#2889aa');
+    grad.addColorStop(1, '#114260');
     col.fillStyle = grad;
     col.fillRect(0, 0, size, size);
 
-    bump.fillStyle = '#7c7c7c';
+    bump.fillStyle = '#808080';
     bump.fillRect(0, 0, size, size);
 
-    // Internal crystalline fractures
-    for (let i = 0; i < 45; i += 1) {
-      const sx = deterministicNoise(i, 1, 51) * size;
-      const sy = deterministicNoise(i, 2, 53) * size;
-      const ex = sx + (deterministicNoise(i, 3, 59) - 0.5) * 90;
-      const ey = sy + (deterministicNoise(i, 4, 61) - 0.5) * 90;
+    for (let i = 0; i < 95; i += 1) {
+      const x = hash2(i, 1, 51) * size;
+      const y = hash2(i, 2, 53) * size;
+      const x2 = x + (hash2(i, 3, 59) - 0.5) * 140;
+      const y2 = y + (hash2(i, 4, 61) - 0.5) * 140;
+      const x3 = x + (hash2(i, 5, 67) - 0.5) * 120;
+      const y3 = y + (hash2(i, 6, 71) - 0.5) * 120;
 
-      col.strokeStyle = 'rgba(104, 225, 242, 0.34)';
-      col.lineWidth = 1.6;
+      col.fillStyle = `rgba(104, 225, 242, ${(0.06 + hash2(i, 7, 73) * 0.14).toFixed(2)})`;
       col.beginPath();
-      col.moveTo(sx, sy);
-      col.lineTo(ex, ey);
+      col.moveTo(x, y);
+      col.lineTo(x2, y2);
+      col.lineTo(x3, y3);
+      col.closePath();
+      col.fill();
+
+      col.strokeStyle = 'rgba(210, 248, 255, 0.42)';
+      col.lineWidth = 1.4;
       col.stroke();
 
-      bump.strokeStyle = 'rgba(220, 220, 220, 0.45)';
-      bump.lineWidth = 2;
+      bump.strokeStyle = 'rgba(235, 235, 235, 0.55)';
+      bump.lineWidth = 2.2;
       bump.beginPath();
-      bump.moveTo(sx, sy);
-      bump.lineTo(ex, ey);
+      bump.moveTo(x, y);
+      bump.lineTo(x2, y2);
       bump.stroke();
     }
 
@@ -121,29 +164,42 @@ export class TextureFactory {
   }
 
   _createSnowTextures() {
-    const size = 256;
+    const size = 512;
     const { canvas: colC, ctx: col } = makeCanvas(size);
     const { canvas: bumpC, ctx: bump } = makeCanvas(size);
 
-    col.fillStyle = '#e7f4fa';
+    const grad = col.createLinearGradient(0, 0, size, size);
+    grad.addColorStop(0, '#eef8fc');
+    grad.addColorStop(0.5, '#dfeff8');
+    grad.addColorStop(1, '#eaf6fb');
+    col.fillStyle = grad;
     col.fillRect(0, 0, size, size);
-    bump.fillStyle = '#888888';
+
+    bump.fillStyle = '#828282';
     bump.fillRect(0, 0, size, size);
 
-    for (let i = 0; i < 650; i += 1) {
-      const x = deterministicNoise(i, 1, 71) * size;
-      const y = deterministicNoise(i, 2, 73) * size;
-      const r = 1 + deterministicNoise(i, 3, 79) * 3.5;
-      col.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.65)' : 'rgba(182, 218, 238, 0.3)';
+    for (let i = 0; i < 42; i += 1) {
+      const y = (i / 42) * size;
+      col.strokeStyle = i % 2 === 0 ? 'rgba(145, 198, 228, 0.24)' : 'rgba(255, 255, 255, 0.55)';
+      col.lineWidth = 6 + (i % 5) * 2;
       col.beginPath();
-      col.arc(x, y, r, 0, Math.PI * 2);
-      col.fill();
+      col.moveTo(0, y);
+      col.bezierCurveTo(size * 0.33, y + 14, size * 0.66, y - 14, size, y);
+      col.stroke();
 
-      const b = Math.floor(110 + deterministicNoise(i, 4, 83) * 110);
-      bump.fillStyle = `rgb(${b},${b},${b})`;
+      bump.strokeStyle = i % 2 === 0 ? 'rgba(105, 105, 105, 0.45)' : 'rgba(185, 185, 185, 0.45)';
+      bump.lineWidth = 8;
       bump.beginPath();
-      bump.arc(x, y, r * 1.4, 0, Math.PI * 2);
-      bump.fill();
+      bump.moveTo(0, y);
+      bump.bezierCurveTo(size * 0.33, y + 14, size * 0.66, y - 14, size, y);
+      bump.stroke();
+    }
+
+    for (let i = 0; i < 1200; i += 1) {
+      const x = hash2(i, 1, 83) * size;
+      const y = hash2(i, 2, 89) * size;
+      col.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      col.fillRect(x, y, 2, 2);
     }
 
     const snowColor = new THREE.CanvasTexture(colC);
@@ -158,30 +214,92 @@ export class TextureFactory {
   }
 
   _createMetalTextures() {
-    const size = 128;
+    const size = 256;
     const { canvas: colC, ctx: col } = makeCanvas(size);
-    col.fillStyle = '#2b475c';
+    const { canvas: bumpC, ctx: bump } = makeCanvas(size);
+
+    col.fillStyle = '#244156';
     col.fillRect(0, 0, size, size);
+    bump.fillStyle = '#808080';
+    bump.fillRect(0, 0, size, size);
+
     for (let y = 0; y < size; y += 2) {
-      const v = 35 + Math.floor(deterministicNoise(y, 1, 97) * 26);
-      col.fillStyle = `rgba(${v + 20}, ${v + 40}, ${v + 55}, 0.35)`;
+      const v = 30 + Math.floor(hash2(y, 1, 97) * 32);
+      col.fillStyle = `rgba(${v + 25}, ${v + 48}, ${v + 68}, 0.4)`;
       col.fillRect(0, y, size, 1);
     }
+
+    for (let i = 16; i < size; i += 32) {
+      for (const ry of [14, size - 14]) {
+        col.fillStyle = '#5c829b';
+        col.beginPath();
+        col.arc(i, ry, 4, 0, Math.PI * 2);
+        col.fill();
+        bump.fillStyle = '#ececec';
+        bump.beginPath();
+        bump.arc(i, ry, 4, 0, Math.PI * 2);
+        bump.fill();
+      }
+    }
+
     const metalColor = new THREE.CanvasTexture(colC);
-    metalColor.wrapS = THREE.RepeatWrapping;
-    metalColor.wrapT = THREE.RepeatWrapping;
+    const metalBump = new THREE.CanvasTexture(bumpC);
+    [metalColor, metalBump].forEach((t) => {
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+    });
     metalColor.colorSpace = THREE.SRGBColorSpace;
-    return { metalColor };
+    return { metalColor, metalBump };
+  }
+
+  _createTimberTextures() {
+    const size = 256;
+    const { canvas: colC, ctx: col } = makeCanvas(size);
+    const { canvas: bumpC, ctx: bump } = makeCanvas(size);
+
+    col.fillStyle = '#3c312c';
+    col.fillRect(0, 0, size, size);
+    bump.fillStyle = '#808080';
+    bump.fillRect(0, 0, size, size);
+
+    for (let y = 0; y < size; y += 3) {
+      const v = hash2(y, 3, 103);
+      col.fillStyle = `rgba(${48 + Math.floor(v * 35)}, ${38 + Math.floor(v * 28)}, ${34 + Math.floor(v * 24)}, 0.55)`;
+      col.fillRect(0, y, size, 2);
+      const b = 95 + Math.floor(v * 80);
+      bump.fillStyle = `rgb(${b},${b},${b})`;
+      bump.fillRect(0, y, size, 2);
+    }
+    col.fillStyle = 'rgba(220, 242, 252, 0.36)';
+    col.fillRect(0, 0, size, 12);
+    col.fillRect(0, size - 12, size, 12);
+
+    const timberColor = new THREE.CanvasTexture(colC);
+    const timberBump = new THREE.CanvasTexture(bumpC);
+    timberColor.colorSpace = THREE.SRGBColorSpace;
+    return { timberColor, timberBump };
   }
 
   _createParticleTexture() {
     const { canvas, ctx } = makeCanvas(64);
-    const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 30);
     g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.45, 'rgba(220,245,255,0.75)');
+    g.addColorStop(0.4, 'rgba(210,245,255,0.8)');
     g.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(canvas);
+  }
+
+  _createGlowTexture() {
+    const { canvas, ctx } = makeCanvas(128);
+    const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.28, 'rgba(146,235,255,0.75)');
+    g.addColorStop(0.65, 'rgba(104,225,242,0.18)');
+    g.addColorStop(1, 'rgba(104,225,242,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
     return new THREE.CanvasTexture(canvas);
   }
 }

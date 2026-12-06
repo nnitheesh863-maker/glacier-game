@@ -126,7 +126,9 @@ test('Player physics, collision resolution, jumping, and ScoreManager work end-t
 test('3D CharacterRig3D animates all 11 states and WorldBuilder3D constructs all 5 3D levels', () => {
   const rig = new CharacterRig3D();
   assert.ok(rig.root.children.length > 0);
-  assert.equal(rig.cloakSegments.length, 4);
+  assert.equal(rig.cloakSegments.length, 6);
+  assert.equal(rig.tailSegments.length, 3);
+  assert.equal(rig.gyroRings.length, 2);
 
   const states = ['idle', 'walk', 'run', 'jump', 'fall', 'land', 'interact', 'flash', 'hurt', 'victory', 'death'];
   for (const state of states) {
@@ -145,8 +147,8 @@ test('3D CharacterRig3D animates all 11 states and WorldBuilder3D constructs all
 
     // Verify 3D camera frustum contains spawn player on both 16:9 desktop and 9:19 portrait phone
     const px = to3DX(scene.spawn.x + 13);
-    const lookX = px + 2.4;
-    for (const [aspect, fov, distZ] of [[16 / 9, 44, 14.5], [390 / 844, 58, 16.0]]) {
+    const lookX = px + 2.6;
+    for (const [aspect, fov, distZ] of [[16 / 9, 44, 17.5], [390 / 844, 58, 20.5]]) {
       const halfW = distZ * Math.tan((fov * Math.PI) / 360) * aspect;
       assert.ok(px >= lookX - halfW && px <= lookX + halfW, `Player offscreen for level ${id} at aspect ${aspect}`);
     }
