@@ -1,4 +1,4 @@
-import { getDatabase, memoryStore } from '../config/database.js';
+import { getDatabase, memoryStore, persistMemoryStore } from '../config/database.js';
 
 export class LevelProgressModel {
   static async upsertBest({ playerId, levelId, score, stars, completionTime, perfectFlashes, deaths }) {
@@ -50,6 +50,7 @@ export class LevelProgressModel {
       updatedAt: now,
     };
     memoryStore.levelProgress.set(key, doc);
+    persistMemoryStore();
     return doc;
   }
 

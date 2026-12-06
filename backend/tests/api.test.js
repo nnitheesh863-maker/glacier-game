@@ -105,6 +105,15 @@ test('Backend API lifecycle: health, player registration, score validation & lea
     const lbOverall = await request(server, 'GET', '/api/leaderboard');
     assert.equal(lbOverall.body.data.entries.length, 2);
 
+    // Anyone who registers/starts playing (even 0 score) is also visible in overall leaderboard
+    await request(server, 'POST', '/api/players/register', {
+      playerId: 'cb_test_climber_03',
+      displayName: 'Active Rookie',
+    });
+    const lbWithRookie = await request(server, 'GET', '/api/leaderboard');
+    assert.equal(lbWithRookie.body.data.entries.length, 3);
+    assert.ok(lbWithRookie.body.data.entries.some((e) => e.displayName === 'Active Rookie'));
+
     const sess = await request(server, 'POST', '/api/sessions/start', {
       playerId: 'cb_test_climber_01',
       levelId: 2,

@@ -27,6 +27,7 @@ const DEFAULT_DATA = {
       totalPlayTime: 0,
     },
   },
+  profilesByName: {},
 };
 
 function generateClientId() {
@@ -56,6 +57,7 @@ export class Storage {
           levels: { ...(parsed.progress?.levels || {}) },
           stats: { ...DEFAULT_DATA.progress.stats, ...(parsed.progress?.stats || {}) },
         },
+        profilesByName: { ...(parsed.profilesByName || {}) },
       };
       if (!merged.profile.playerId) {
         merged.profile.playerId = generateClientId();

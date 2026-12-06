@@ -264,6 +264,8 @@ export class Game {
     this._tutorialIndex = 0;
     this._tutorialTimer = scene.tutorialSteps.length > 0 ? 5.5 : 0;
 
+    // Ensure anyone who starts playing is immediately registered on the Live Leaderboard
+    this.saveManager.setDisplayName(this.saveManager.getProfile().displayName);
     this.saveManager.emitLiveEvent('game:levelStart', { levelId: scene.id });
   }
 

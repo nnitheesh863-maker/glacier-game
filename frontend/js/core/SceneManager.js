@@ -55,9 +55,18 @@ export class SceneManager {
     this.statusBar.classList.remove('hidden');
 
     MainMenu.render(this.mount, {
+      profile: this.saveManager.getProfile(),
       progress: this.saveManager.getProgress(),
       connectionState: this.saveManager.connectionState,
-      onStart: (levelId) => this.callbacks.startLevel(levelId),
+      onStart: async (levelId, enteredName, asNewClimber) => {
+        if (enteredName) {
+          await this.saveManager.selectOrCreateClimber(enteredName, Boolean(asNewClimber));
+        }
+        if (levelId !== null) {
+          const unlocked = this.saveManager.getProgress().unlockedLevel || 1;
+          this.callbacks.startLevel(Math.min(levelId, unlocked));
+        }
+      },
       onLevelSelect: () => this.showLevelSelect(),
       onHowToPlay: () => this.showTutorial(),
       onSettings: () => this.showSettings(GAME_STATES.MAIN_MENU),

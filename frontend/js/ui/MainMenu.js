@@ -1,11 +1,13 @@
 import { LEVELS_LIST } from '../levels/levelConfig.js';
 
 export class MainMenu {
-  static render(container, { progress, connectionState, onStart, onLevelSelect, onHowToPlay, onSettings }) {
+  static render(container, { profile, progress, connectionState, onStart, onLevelSelect, onHowToPlay, onSettings }) {
     const completedCount = Object.values(progress.levels || {}).filter((l) => l.completed).length;
     const totalStars = Object.values(progress.levels || {}).reduce((sum, l) => sum + (l.stars || 0), 0);
     const unlocked = progress.unlockedLevel || 1;
     const nextLevel = Math.min(5, unlocked);
+    const currentName = profile?.displayName || 'Guest Climber';
+    const prefillValue = currentName === 'Guest Climber' ? '' : currentName;
 
     const stagePills = LEVELS_LIST.map((lvl) => {
       const saved = progress.levels?.[String(lvl.id)];
@@ -46,10 +48,22 @@ export class MainMenu {
             suspension bridges before the frozen moment vanishes.
           </p>
 
-          <div class="hero-feature-chips">
-            <span class="feature-chip">⚡ Stroboscope Timing</span>
-            <span class="feature-chip">🔦 Dynamic Spotlights</span>
-            <span class="feature-chip">❄️ 5 Alpine Stages</span>
+          <div class="hero-climber-box">
+            <div class="hero-climber-field">
+              <label class="hero-climber-label" for="mm-climber-input">Climber Name</label>
+              <input
+                id="mm-climber-input"
+                class="text-input hero-climber-input"
+                type="text"
+                maxlength="24"
+                placeholder="Enter your name for the leaderboard..."
+                value="${escapeHtml(prefillValue)}"
+              />
+            </div>
+            <label class="hero-fresh-toggle" title="Start a separate leaderboard entry from Level 01">
+              <input id="mm-new-climber" type="checkbox" />
+              <span>New Player</span>
+            </label>
           </div>
 
           <div class="hero-actions">
@@ -93,16 +107,52 @@ export class MainMenu {
       </section>
     `;
 
+    const nameInput = container.querySelector('#mm-climber-input');
+    const newClimberCheck = container.querySelector('#mm-new-climber');
     const startBtn = container.querySelector('#mm-start');
-    startBtn.addEventListener('click', () => onStart(nextLevel));
-    container.querySelector('#mm-levels').addEventListener('click', onLevelSelect);
+
+    const launchWithIdentity = (targetLevel) => {
+      const entered = nameInput.value.trim();
+      const asNew = Boolean(newClimberCheck.checked);
+      const lvl = asNew ? 1 : targetLevel;
+      onStart(lvl, entered || currentName, asNew);
+    };
+
+    startBtn.addEventListener('click', () => launchWithIdentity(nextLevel));
+    nameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        launchWithIdentity(nextLevel);
+      }
+    });
+
+    container.querySelector('#mm-levels').addEventListener('click', async () => {
+      const entered = nameInput.value.trim();
+      if (entered && entered !== currentName) {
+        await onStart(null, entered, Boolean(newClimberCheck.checked));
+      }
+      onLevelSelect();
+    });
     container.querySelector('#mm-guide').addEventListener('click', onHowToPlay);
     container.querySelector('#mm-settings').addEventListener('click', onSettings);
 
     container.querySelectorAll('.stage-pill:not([disabled])').forEach((btn) => {
-      btn.addEventListener('click', () => onStart(Number(btn.dataset.stageId)));
+      btn.addEventListener('click', () => launchWithIdentity(Number(btn.dataset.stageId)));
     });
 
-    startBtn.focus();
+    if (!prefillValue) {
+      nameInput.focus();
+    } else {
+      startBtn.focus();
+    }
   }
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }

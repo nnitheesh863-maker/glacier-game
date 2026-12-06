@@ -44,6 +44,11 @@ export class SaveManager {
   async setDisplayName(displayName) {
     const clean = String(displayName || '').trim().slice(0, 24) || 'Guest Climber';
     this.data.profile.displayName = clean;
+    this.data.profilesByName = this.data.profilesByName || {};
+    this.data.profilesByName[clean.toLowerCase()] = {
+      profile: { ...this.data.profile },
+      progress: structuredClone(this.data.progress),
+    };
     Storage.save(this.data);
     this.eventBus.emit('profile:updated', this.data.profile);
 
@@ -67,6 +72,44 @@ export class SaveManager {
     } catch {
       // Offline fallback — local profile remains valid
     }
+  }
+
+  async selectOrCreateClimber(displayName, forceNew = false) {
+    const clean = String(displayName || '').trim().slice(0, 24) || 'Guest Climber';
+    const currentName = this.data.profile.displayName;
+    if (!forceNew && clean === currentName) {
+      await this.setDisplayName(clean);
+      return;
+    }
+
+    // Save current named profile snapshot before switching
+    this.data.profilesByName = this.data.profilesByName || {};
+    if (currentName && currentName !== 'Guest Climber') {
+      this.data.profilesByName[currentName.toLowerCase()] = {
+        profile: { ...this.data.profile },
+        progress: structuredClone(this.data.progress),
+      };
+    }
+
+    // If previous user was Guest Climber and not forcing fresh, claim its progress under this name
+    if (!forceNew && currentName === 'Guest Climber' && !this.data.profilesByName[clean.toLowerCase()]) {
+      await this.setDisplayName(clean);
+      return;
+    }
+
+    // Restore existing saved climber by name, or create a brand-new climber profile
+    const saved = !forceNew ? this.data.profilesByName[clean.toLowerCase()] : null;
+    if (saved) {
+      this.data.profile = { ...saved.profile, displayName: clean };
+      this.data.progress = structuredClone(saved.progress);
+      Storage.save(this.data);
+      this.eventBus.emit('profile:updated', this.data.profile);
+      this.eventBus.emit('progress:updated', this.data.progress);
+      await this.setDisplayName(clean);
+      return;
+    }
+
+    await this.switchNewClimber(clean);
   }
 
   async switchNewClimber(displayName) {
@@ -139,6 +182,11 @@ export class SaveManager {
       (this.data.progress.stats.totalPlayTime + result.completionTime).toFixed(2)
     );
 
+    this.data.profilesByName = this.data.profilesByName || {};
+    this.data.profilesByName[this.data.profile.displayName.toLowerCase()] = {
+      profile: { ...this.data.profile },
+      progress: structuredClone(this.data.progress),
+    };
     Storage.save(this.data);
     this.eventBus.emit('progress:updated', this.data.progress);
 

@@ -150,6 +150,57 @@
   border: 1px solid rgba(104, 225, 242, 0.2);
 }
 
+.hero-climber-box {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(7, 26, 43, 0.72);
+  border: 1px solid rgba(104, 225, 242, 0.28);
+}
+
+.hero-climber-field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.hero-climber-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ice-cyan);
+}
+
+.hero-climber-input {
+  padding: 8px 12px;
+  font-size: 0.92rem;
+  border-color: rgba(104, 225, 242, 0.32);
+}
+
+.hero-climber-input:focus {
+  outline: none;
+  border-color: var(--aurora-teal);
+  box-shadow: 0 0 0 2px rgba(41, 201, 181, 0.25);
+}
+
+.hero-fresh-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(146, 122, 255, 0.14);
+  border: 1px solid rgba(146, 122, 255, 0.35);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--snow-white);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 .hero-actions {
   display: flex;
   flex-wrap: wrap;

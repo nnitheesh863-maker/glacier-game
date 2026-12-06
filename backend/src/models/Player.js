@@ -1,4 +1,4 @@
-import { getDatabase, memoryStore } from '../config/database.js';
+import { getDatabase, memoryStore, persistMemoryStore } from '../config/database.js';
 
 export class PlayerModel {
   static async upsert({ playerId, displayName }) {
@@ -38,6 +38,7 @@ export class PlayerModel {
           updatedAt: now,
         };
     memoryStore.players.set(playerId, doc);
+    persistMemoryStore();
     return doc;
   }
 
@@ -77,6 +78,7 @@ export class PlayerModel {
     existing.stats.totalDeaths += statsDelta.deaths || 0;
     existing.stats.totalPlayTime = Number((existing.stats.totalPlayTime + (statsDelta.completionTime || 0)).toFixed(2));
     existing.updatedAt = now;
+    persistMemoryStore();
     return existing;
   }
 
@@ -85,16 +87,15 @@ export class PlayerModel {
     if (mode === 'mongodb' && db) {
       return db
         .collection('players')
-        .find({ totalScore: { $gt: 0 } })
-        .project({ _id: 0, playerId: 1, displayName: 1, totalScore: 1, completedLevels: 1, stars: 1 })
-        .sort({ totalScore: -1, stars: -1 })
+        .find({})
+        .project({ _id: 0, playerId: 1, displayName: 1, totalScore: 1, completedLevels: 1, stars: 1, updatedAt: 1 })
+        .sort({ totalScore: -1, stars: -1, updatedAt: -1 })
         .limit(limit)
         .toArray();
     }
 
     return [...memoryStore.players.values()]
-      .filter((p) => p.totalScore > 0)
-      .sort((a, b) => b.totalScore - a.totalScore || b.stars - a.stars)
+      .sort((a, b) => b.totalScore - a.totalScore || b.stars - a.stars || new Date(b.updatedAt) - new Date(a.updatedAt))
       .slice(0, limit)
       .map((p) => ({
         playerId: p.playerId,

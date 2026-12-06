@@ -1,6 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { MongoClient, ServerApiVersion } from 'mongodb';
 import { env } from './environment.js';
 import { logger } from '../utils/logger.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DATA_FILE = path.resolve(__dirname, '../../data/store.json');
 
 const SERVERLESS_POOL_SIZE = 5;
 const MAX_IDLE_TIME_MS = 30_000;
@@ -10,8 +16,8 @@ let cachedDb = null;
 let indexesEnsured = false;
 
 /**
- * In-memory fallback store used automatically when MONGODB_URI is not configured
- * (e.g. local offline play or unit testing).
+ * In-memory fallback store used automatically when MONGODB_URI is not configured.
+ * Persists to backend/data/store.json in normal runs so leaderboard entries survive restarts.
  */
 export const memoryStore = {
   players: new Map(),
@@ -19,6 +25,44 @@ export const memoryStore = {
   levelProgress: new Map(),
   sessions: new Map(),
 };
+
+const isTestRunner = process.execArgv.includes('--test') || process.env.NODE_ENV === 'test';
+
+function loadMemoryStoreFromDisk() {
+  if (isTestRunner) return;
+  try {
+    if (!fs.existsSync(DATA_FILE)) return;
+    const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+    if (Array.isArray(raw.players)) {
+      memoryStore.players = new Map(raw.players);
+    }
+    if (Array.isArray(raw.scores)) {
+      memoryStore.scores = raw.scores;
+    }
+    if (Array.isArray(raw.levelProgress)) {
+      memoryStore.levelProgress = new Map(raw.levelProgress);
+    }
+  } catch (err) {
+    logger.warn('Could not load local store.json:', err.message);
+  }
+}
+
+export function persistMemoryStore() {
+  if (isTestRunner || env.mongodbUri) return;
+  try {
+    fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+    const snapshot = {
+      players: [...memoryStore.players.entries()],
+      scores: memoryStore.scores,
+      levelProgress: [...memoryStore.levelProgress.entries()],
+    };
+    fs.writeFileSync(DATA_FILE, JSON.stringify(snapshot, null, 2), 'utf8');
+  } catch {
+    // Ignore disk persistence errors on read-only serverless filesystems
+  }
+}
+
+loadMemoryStoreFromDisk();
 
 export async function getDatabase() {
   if (!env.mongodbUri) {

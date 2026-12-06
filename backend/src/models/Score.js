@@ -1,4 +1,4 @@
-import { getDatabase, memoryStore } from '../config/database.js';
+import { getDatabase, memoryStore, persistMemoryStore } from '../config/database.js';
 
 export class ScoreModel {
   static async create(entry) {
@@ -14,6 +14,7 @@ export class ScoreModel {
     }
 
     memoryStore.scores.push(doc);
+    persistMemoryStore();
     return doc;
   }
 
@@ -32,6 +33,7 @@ export class ScoreModel {
         s.displayName = cleanName;
       }
     }
+    persistMemoryStore();
   }
 
   static async getTopByLevel(levelId, limit = 12) {
