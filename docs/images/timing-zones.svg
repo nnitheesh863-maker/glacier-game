@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 240" width="880" height="240">
+  <rect width="880" height="240" rx="16" fill="#071A2B" />
+  <!-- Perfect -->
+  <g transform="translate(28, 28)">
+    <rect width="256" height="184" rx="12" fill="#0D2842" stroke="#927AFF" stroke-width="2" />
+    <circle cx="128" cy="78" r="42" fill="none" stroke="#1E4F6E" stroke-width="7" />
+    <path d="M 112 39 A 42 42 0 0 1 144 39" fill="none" stroke="#C08CFF" stroke-width="10" stroke-linecap="round" />
+    <polygon points="128,36 121,54 135,54" fill="#29FFCA" />
+    <text x="128" y="146" text-anchor="middle" fill="#C08CFF" font-family="Segoe UI, sans-serif" font-size="15" font-weight="800">PERFECT (+350 pts)</text>
+    <text x="128" y="166" text-anchor="middle" fill="#EDF8FC" font-family="Segoe UI, sans-serif" font-size="11">+25% longer bridge lock + shockwave</text>
+  </g>
+  <!-- Good -->
+  <g transform="translate(312, 28)">
+    <rect width="256" height="184" rx="12" fill="#0D2842" stroke="#29C9B5" stroke-width="2" />
+    <circle cx="128" cy="78" r="42" fill="none" stroke="#1E4F6E" stroke-width="7" />
+    <path d="M 96 50 A 42 42 0 0 1 160 50" fill="none" stroke="#4EF2FF" stroke-width="8" stroke-linecap="round" />
+    <polygon points="154,48 138,58 144,68" fill="#FFFFFF" />
+    <text x="128" y="146" text-anchor="middle" fill="#29C9B5" font-family="Segoe UI, sans-serif" font-size="15" font-weight="800">GOOD (+175 pts)</text>
+    <text x="128" y="166" text-anchor="middle" fill="#EDF8FC" font-family="Segoe UI, sans-serif" font-size="11">Locks bridge cleanly for base duration</text>
+  </g>
+  <!-- Miss -->
+  <g transform="translate(596, 28)">
+    <rect width="256" height="184" rx="12" fill="#0D2842" stroke="#F05D68" stroke-width="2" />
+    <circle cx="128" cy="78" r="42" fill="none" stroke="#1E4F6E" stroke-width="7" />
+    <path d="M 96 50 A 42 42 0 0 1 160 50" fill="none" stroke="#4EF2FF" stroke-width="8" stroke-linecap="round" />
+    <polygon points="168,90 150,82 152,96" fill="#FF9A2E" />
+    <text x="128" y="146" text-anchor="middle" fill="#F05D68" font-family="Segoe UI, sans-serif" font-size="15" font-weight="800">MISS (0 pts)</text>
+    <text x="128" y="166" text-anchor="middle" fill="#EDF8FC" font-family="Segoe UI, sans-serif" font-size="11">Shutter jams briefly; bridge stays closed</text>
+  </g>
+</svg>

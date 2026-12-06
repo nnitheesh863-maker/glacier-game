@@ -49,11 +49,14 @@ export class ScoreModel {
           {
             $group: {
               _id: '$playerId',
+              playerId: { $first: '$playerId' },
               displayName: { $first: '$displayName' },
               score: { $first: '$score' },
               stars: { $first: '$stars' },
               completionTime: { $first: '$completionTime' },
               perfectFlashes: { $first: '$perfectFlashes' },
+              deaths: { $first: '$deaths' },
+              createdAt: { $first: '$createdAt' },
             },
           },
           { $sort: { score: -1, completionTime: 1 } },

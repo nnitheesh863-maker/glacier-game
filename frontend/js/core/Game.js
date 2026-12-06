@@ -157,6 +157,11 @@ export class Game {
     this.loop.start();
     await nextFrame();
     if (loaderEl) loaderEl.classList.add('done');
+
+    // Popup asks new players for their climber name on startup so their runs show on the Leaderboard
+    if (this.saveManager.getProfile().displayName === 'Guest Climber') {
+      this.sceneManager.showWelcomePopup();
+    }
   }
 
   _bindStatusBar() {

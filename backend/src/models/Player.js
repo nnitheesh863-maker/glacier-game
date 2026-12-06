@@ -50,7 +50,7 @@ export class PlayerModel {
     return memoryStore.players.get(playerId) || null;
   }
 
-  static async updateAggregate(playerId, { totalScore, completedLevels, stars, statsDelta }) {
+  static async updateAggregate(playerId, { totalScore, completedLevels, stars, perfectFlashes, totalDeaths, totalPlayTime }) {
     const now = new Date();
     const { mode, db } = await getDatabase();
 
@@ -58,11 +58,14 @@ export class PlayerModel {
       return db.collection('players').findOneAndUpdate(
         { playerId: String(playerId) },
         {
-          $set: { totalScore, completedLevels, stars, updatedAt: now },
-          $inc: {
-            'stats.perfectFlashes': statsDelta.perfectFlashes || 0,
-            'stats.totalDeaths': statsDelta.deaths || 0,
-            'stats.totalPlayTime': statsDelta.completionTime || 0,
+          $set: {
+            totalScore,
+            completedLevels,
+            stars,
+            'stats.perfectFlashes': perfectFlashes,
+            'stats.totalDeaths': totalDeaths,
+            'stats.totalPlayTime': totalPlayTime,
+            updatedAt: now,
           },
         },
         { returnDocument: 'after' }
@@ -74,9 +77,9 @@ export class PlayerModel {
     existing.totalScore = totalScore;
     existing.completedLevels = completedLevels;
     existing.stars = stars;
-    existing.stats.perfectFlashes += statsDelta.perfectFlashes || 0;
-    existing.stats.totalDeaths += statsDelta.deaths || 0;
-    existing.stats.totalPlayTime = Number((existing.stats.totalPlayTime + (statsDelta.completionTime || 0)).toFixed(2));
+    existing.stats.perfectFlashes = perfectFlashes;
+    existing.stats.totalDeaths = totalDeaths;
+    existing.stats.totalPlayTime = totalPlayTime;
     existing.updatedAt = now;
     persistMemoryStore();
     return existing;
@@ -88,7 +91,16 @@ export class PlayerModel {
       return db
         .collection('players')
         .find({})
-        .project({ _id: 0, playerId: 1, displayName: 1, totalScore: 1, completedLevels: 1, stars: 1, updatedAt: 1 })
+        .project({
+          _id: 0,
+          playerId: 1,
+          displayName: 1,
+          totalScore: 1,
+          completedLevels: 1,
+          stars: 1,
+          stats: 1,
+          updatedAt: 1,
+        })
         .sort({ totalScore: -1, stars: -1, updatedAt: -1 })
         .limit(limit)
         .toArray();
@@ -104,6 +116,9 @@ export class PlayerModel {
         score: p.totalScore,
         completedCount: p.completedLevels.length,
         stars: p.stars,
+        perfectFlashes: p.stats?.perfectFlashes || 0,
+        deaths: p.stats?.totalDeaths || 0,
+        updatedAt: p.updatedAt,
       }));
   }
 }

@@ -234,23 +234,29 @@ export class SaveManager {
       return { source: 'server', entries: json.data?.entries || [] };
     } catch {
       // Offline fallback entry from local progress
+      const completedCount = Object.values(this.data.progress.levels || {}).filter((l) => l.completed).length;
+      const lvl = this.data.progress.levels[String(levelId)];
       return {
         source: 'local',
         entries: [
           {
+            playerId: this.data.profile.playerId,
             displayName: this.data.profile.displayName,
             totalScore: this.data.progress.totalScore,
-            score: levelId === 'all'
-              ? this.data.progress.totalScore
-              : (this.data.progress.levels[String(levelId)]?.bestScore || 0),
+            score: levelId === 'all' ? this.data.progress.totalScore : (lvl?.bestScore || 0),
             stars: levelId === 'all'
               ? Object.values(this.data.progress.levels).reduce((s, l) => s + (l.stars || 0), 0)
-              : (this.data.progress.levels[String(levelId)]?.stars || 0),
-            completionTime: levelId === 'all'
-              ? null
-              : (this.data.progress.levels[String(levelId)]?.bestTime || null),
+              : (lvl?.stars || 0),
+            completedCount,
+            perfectFlashes: levelId === 'all'
+              ? (this.data.progress.stats?.perfectFlashes || 0)
+              : (lvl?.perfectFlashes || 0),
+            completionTime: levelId === 'all' ? null : (lvl?.bestTime || null),
+            status: levelId === 'all'
+              ? (completedCount >= 5 ? 'Summit Cleared' : completedCount > 0 ? 'In Progress' : 'Exploring')
+              : 'Cleared',
           },
-        ].filter((e) => e.score > 0),
+        ].filter((e) => e.score > 0 || levelId === 'all'),
       };
     }
   }
@@ -275,8 +281,10 @@ export class SaveManager {
       return;
     }
 
-    // Ensure climber profile is registered with JWT token
-    await this.setDisplayName(this.data.profile.displayName);
+    // Register player if they already chose a custom callsign (avoids cluttering leaderboard with unplayed Guests)
+    if (this.data.profile.displayName && this.data.profile.displayName !== 'Guest Climber') {
+      await this.setDisplayName(this.data.profile.displayName);
+    }
 
     // Dynamically load Socket.IO client only when backend is online (avoids 404 on static-only servers)
     if (typeof window.io !== 'function') {

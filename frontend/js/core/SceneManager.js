@@ -197,4 +197,14 @@ export class SceneManager {
       onBack: () => this.showMainMenu(),
     });
   }
+
+  showWelcomePopup() {
+    this.overlayRoot.classList.add('interactive');
+    this.statusBar.classList.remove('hidden');
+
+    LeaderboardModal.renderWelcomePopup(this.mount, {
+      saveManager: this.saveManager,
+      onDone: () => this.showMainMenu(),
+    });
+  }
 }

@@ -46,17 +46,18 @@ export class ScoreService {
     const allProgress = await LevelProgressModel.getByPlayer(payload.playerId);
     const totalScore = allProgress.reduce((sum, p) => sum + (p.bestScore || 0), 0);
     const totalStars = allProgress.reduce((sum, p) => sum + (p.stars || 0), 0);
+    const perfectFlashes = allProgress.reduce((sum, p) => sum + (p.perfectFlashes || 0), 0);
+    const totalDeaths = allProgress.reduce((sum, p) => sum + (p.lastDeaths || 0), 0);
+    const totalPlayTime = Number(allProgress.reduce((sum, p) => sum + (p.bestTime || 0), 0).toFixed(2));
     const completedLevels = allProgress.filter((p) => p.completed).map((p) => p.levelId);
 
     const updatedPlayer = await PlayerModel.updateAggregate(payload.playerId, {
       totalScore,
       completedLevels,
       stars: totalStars,
-      statsDelta: {
-        perfectFlashes: payload.perfectFlashes,
-        deaths: payload.deaths,
-        completionTime: payload.completionTime,
-      },
+      perfectFlashes,
+      totalDeaths,
+      totalPlayTime,
     });
 
     if (io) {

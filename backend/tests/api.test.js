@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createApp } from '../src/app.js';
+import { memoryStore } from '../src/config/database.js';
 
 function request(server, method, path, body = null) {
   return new Promise((resolve, reject) => {
@@ -35,6 +36,10 @@ function request(server, method, path, body = null) {
 }
 
 test('Backend API lifecycle: health, player registration, score validation & leaderboard', async () => {
+  memoryStore.players.clear();
+  memoryStore.scores.length = 0;
+  memoryStore.levelProgress.clear();
+  memoryStore.sessions.clear();
   const app = createApp({ serveStatic: false });
   const server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -112,7 +117,12 @@ test('Backend API lifecycle: health, player registration, score validation & lea
     });
     const lbWithRookie = await request(server, 'GET', '/api/leaderboard');
     assert.equal(lbWithRookie.body.data.entries.length, 3);
-    assert.ok(lbWithRookie.body.data.entries.some((e) => e.displayName === 'Active Rookie'));
+    const rookie = lbWithRookie.body.data.entries.find((e) => e.displayName === 'Active Rookie');
+    assert.ok(rookie);
+    assert.equal(rookie.status, 'Exploring');
+    const leader = lbWithRookie.body.data.entries[0];
+    assert.equal(leader.status, 'In Progress');
+    assert.equal(leader.perfectFlashes, 1);
 
     const sess = await request(server, 'POST', '/api/sessions/start', {
       playerId: 'cb_test_climber_01',

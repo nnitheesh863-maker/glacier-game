@@ -26,7 +26,10 @@ export const memoryStore = {
   sessions: new Map(),
 };
 
-const isTestRunner = process.execArgv.includes('--test') || process.env.NODE_ENV === 'test';
+const isTestRunner =
+  process.env.NODE_ENV === 'test' ||
+  process.execArgv.includes('--test') ||
+  process.argv.some((a) => a.includes('.test.'));
 
 function loadMemoryStoreFromDisk() {
   if (isTestRunner) return;
