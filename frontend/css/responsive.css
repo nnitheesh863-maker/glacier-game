@@ -7,9 +7,17 @@
   .main-menu-layout {
     grid-template-columns: 1fr;
     gap: 16px;
+    height: auto;
+  }
+  .hero-glass-panel {
+    padding: 18px;
+  }
+  .stage-strip {
+    grid-template-columns: repeat(2, 1fr);
   }
   .menu-side-card {
     padding: 16px;
+    max-width: none;
   }
   .hud-controls-strip {
     display: none;

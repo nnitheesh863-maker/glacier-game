@@ -27,24 +27,25 @@ export class TextureFactory {
       ...this._createTimberTextures(),
       snowParticle: this._createParticleTexture(),
       glowSprite: this._createGlowTexture(),
+      skyGradient: this._createSkyGradientTexture(),
     };
     return this.textures;
   }
 
   _createRockTextures() {
-    const size = 512;
+    const size = 256;
     const { canvas: colC, ctx: col } = makeCanvas(size);
     const { canvas: bumpC, ctx: bump } = makeCanvas(size);
     const { canvas: roughC, ctx: rough } = makeCanvas(size);
 
-    col.fillStyle = '#142230';
+    col.fillStyle = '#254a68';
     col.fillRect(0, 0, size, size);
     bump.fillStyle = '#707070';
     bump.fillRect(0, 0, size, size);
     rough.fillStyle = '#dcdcdc';
     rough.fillRect(0, 0, size, size);
 
-    // Chiseled alpine masonry / stratified granite blocks
+    // Chiseled sunlit alpine masonry / stratified granite blocks
     const rows = 8;
     const rowH = size / rows;
     for (let r = 0; r < rows; r += 1) {
@@ -55,8 +56,8 @@ export class TextureFactory {
         const x = c * colW + offset;
         const y = r * rowH;
         const v = hash2(c, r, 7);
-        const shade = Math.floor(24 + v * 32);
-        col.fillStyle = `rgb(${shade}, ${shade + 13}, ${shade + 25})`;
+        const shade = Math.floor(46 + v * 46);
+        col.fillStyle = `rgb(${shade}, ${shade + 28}, ${shade + 54})`;
         col.fillRect(x + 2, y + 2, colW - 4, rowH - 4);
 
         const b = Math.floor(115 + v * 105);
@@ -70,7 +71,7 @@ export class TextureFactory {
     }
 
     // Craggy rock facets & frost dusting
-    for (let i = 0; i < 900; i += 1) {
+    for (let i = 0; i < 280; i += 1) {
       const x = hash2(i, 1, 19) * size;
       const y = hash2(i, 2, 23) * size;
       const w = 6 + hash2(i, 3, 29) * 28;
@@ -110,7 +111,7 @@ export class TextureFactory {
   }
 
   _createIceTextures() {
-    const size = 512;
+    const size = 256;
     const { canvas: colC, ctx: col } = makeCanvas(size);
     const { canvas: bumpC, ctx: bump } = makeCanvas(size);
 
@@ -125,7 +126,7 @@ export class TextureFactory {
     bump.fillStyle = '#808080';
     bump.fillRect(0, 0, size, size);
 
-    for (let i = 0; i < 95; i += 1) {
+    for (let i = 0; i < 42; i += 1) {
       const x = hash2(i, 1, 51) * size;
       const y = hash2(i, 2, 53) * size;
       const x2 = x + (hash2(i, 3, 59) - 0.5) * 140;
@@ -164,14 +165,14 @@ export class TextureFactory {
   }
 
   _createSnowTextures() {
-    const size = 512;
+    const size = 256;
     const { canvas: colC, ctx: col } = makeCanvas(size);
     const { canvas: bumpC, ctx: bump } = makeCanvas(size);
 
     const grad = col.createLinearGradient(0, 0, size, size);
-    grad.addColorStop(0, '#eef8fc');
-    grad.addColorStop(0.5, '#dfeff8');
-    grad.addColorStop(1, '#eaf6fb');
+    grad.addColorStop(0, '#9fcde8');
+    grad.addColorStop(0.5, '#82b8d8');
+    grad.addColorStop(1, '#94c5e2');
     col.fillStyle = grad;
     col.fillRect(0, 0, size, size);
 
@@ -180,7 +181,7 @@ export class TextureFactory {
 
     for (let i = 0; i < 42; i += 1) {
       const y = (i / 42) * size;
-      col.strokeStyle = i % 2 === 0 ? 'rgba(145, 198, 228, 0.24)' : 'rgba(255, 255, 255, 0.55)';
+      col.strokeStyle = i % 2 === 0 ? 'rgba(54, 114, 163, 0.38)' : 'rgba(202, 236, 255, 0.42)';
       col.lineWidth = 6 + (i % 5) * 2;
       col.beginPath();
       col.moveTo(0, y);
@@ -195,10 +196,10 @@ export class TextureFactory {
       bump.stroke();
     }
 
-    for (let i = 0; i < 1200; i += 1) {
+    for (let i = 0; i < 320; i += 1) {
       const x = hash2(i, 1, 83) * size;
       const y = hash2(i, 2, 89) * size;
-      col.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      col.fillStyle = 'rgba(220, 245, 255, 0.55)';
       col.fillRect(x, y, 2, 2);
     }
 
@@ -301,5 +302,22 @@ export class TextureFactory {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 128, 128);
     return new THREE.CanvasTexture(canvas);
+  }
+
+  _createSkyGradientTexture() {
+    const { canvas, ctx } = makeCanvas(512);
+    // Rich sapphire -> electric teal -> aurora violet -> warm coral-rose horizon (zero whiteout!)
+    const g = ctx.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0.0, '#123266');
+    g.addColorStop(0.28, '#1a68ab');
+    g.addColorStop(0.54, '#24a4c9');
+    g.addColorStop(0.74, '#7d6ee8');
+    g.addColorStop(0.88, '#f09c8d');
+    g.addColorStop(1.0, '#2772a3');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 512);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
   }
 }

@@ -23,8 +23,50 @@
     <div id="stage-frame" class="stage-frame">
       <canvas id="game-canvas" width="1280" height="720" aria-label="Crevasse Bridge game canvas"></canvas>
 
-      <!-- Cinematic Transition Veil -->
-      <div id="transition-veil" class="transition-veil" aria-hidden="true"></div>
+      <!-- Instant Animated Boot Loader (visible immediately at 0ms while 3D WebGL initializes) -->
+      <div id="boot-loader" class="boot-loader" role="status" aria-live="polite">
+        <div class="boot-loader-inner">
+          <div class="boot-strobe-spinner" aria-hidden="true">
+            <svg viewBox="0 0 120 120" class="boot-strobe-svg">
+              <circle cx="60" cy="60" r="52" class="boot-ring-outer" />
+              <circle cx="60" cy="60" r="38" class="boot-ring-inner" />
+              <polygon points="60,16 68,46 60,40 52,46" class="boot-blade" />
+              <polygon points="104,60 74,68 80,60 74,52" class="boot-blade" />
+              <polygon points="60,104 52,74 60,80 68,74" class="boot-blade" />
+              <polygon points="16,60 46,52 40,60 46,68" class="boot-blade" />
+              <circle cx="60" cy="60" r="10" class="boot-core" />
+            </svg>
+          </div>
+          <h2 class="boot-title">CREVASSE BRIDGE</h2>
+          <p id="boot-status-text" class="boot-status">Initializing 3D Glacier Engine...</p>
+          <div class="boot-bar-track">
+            <div id="boot-bar-fill" class="boot-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cinematic Transition & Level Loading Screen (Aurora Sapphire + Animated Stroboscope) -->
+      <div id="transition-veil" class="transition-veil" aria-hidden="true">
+        <div class="boot-loader-inner transition-card">
+          <div class="boot-strobe-spinner" aria-hidden="true">
+            <svg viewBox="0 0 120 120" class="boot-strobe-svg">
+              <circle cx="60" cy="60" r="52" class="boot-ring-outer" />
+              <circle cx="60" cy="60" r="38" class="boot-ring-inner" />
+              <polygon points="60,16 68,46 60,40 52,46" class="boot-blade" />
+              <polygon points="104,60 74,68 80,60 74,52" class="boot-blade" />
+              <polygon points="60,104 52,74 60,80 68,74" class="boot-blade" />
+              <polygon points="16,60 46,52 40,60 46,68" class="boot-blade" />
+              <circle cx="60" cy="60" r="10" class="boot-core" />
+            </svg>
+          </div>
+          <span id="veil-stage-tag" class="hero-tech-pill">ASCENDING</span>
+          <h2 id="veil-stage-title" class="boot-title">Loading Stage...</h2>
+          <p id="veil-stage-sub" class="boot-status">Preparing 3D glacier machinery...</p>
+          <div class="boot-bar-track">
+            <div id="veil-bar-fill" class="boot-bar-fill"></div>
+          </div>
+        </div>
+      </div>
 
       <!-- In-Game HUD Layer (Event-Driven) -->
       <div id="hud-layer" class="hud-layer hidden" aria-live="polite">
@@ -80,6 +122,11 @@
               <span id="hud-score-val" class="hud-mono">0</span>
             </div>
 
+            <div class="hud-score-box" style="min-width:68px">
+              <span class="hud-small-label">Rate</span>
+              <span id="hud-fps-val" class="hud-mono">60 FPS</span>
+            </div>
+
             <div class="hud-actions">
               <button id="hud-touch-btn" class="hud-icon-btn" type="button" title="Toggle Touch Pad" aria-label="Toggle Touch Controls">🎮</button>
               <button id="hud-mute-btn" class="hud-icon-btn" type="button" title="Toggle Audio (M)" aria-label="Toggle Audio">🔊</button>
@@ -132,6 +179,7 @@
             <span id="connection-label">Connecting to Expedition Relay...</span>
           </div>
           <div class="status-right">
+            <span class="status-pill" id="menu-fps-pill"><strong class="hud-mono" id="menu-fps-val">60 FPS</strong></span>
             <button id="btn-open-profile" class="btn-chip" type="button">
               <span class="chip-label">Climber:</span>
               <strong id="climber-name-display">Guest Climber</strong>

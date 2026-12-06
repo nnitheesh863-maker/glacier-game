@@ -1,9 +1,10 @@
 import { FIXED_DT, MAX_FRAME_DT } from '../utils/Constants.js';
 
 export class GameLoop {
-  constructor({ update, render }) {
+  constructor({ update, render, onFps }) {
     this.update = update;
     this.render = render;
+    this.onFps = onFps;
     this.running = false;
     this.rafId = null;
     this.lastTime = 0;
@@ -40,6 +41,7 @@ export class GameLoop {
     this._fpsTimer += rawDt;
     if (this._fpsTimer >= 0.5) {
       this.fps = Math.round(this._frames / this._fpsTimer);
+      this.onFps?.(this.fps);
       this._frames = 0;
       this._fpsTimer = 0;
     }

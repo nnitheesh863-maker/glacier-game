@@ -47,82 +47,220 @@
   background: var(--text-muted);
 }
 
-/* Main Menu Hero */
+/* Main Menu Hero — Editorial Glassmorphic Overlay framing the 3D Hero & Bridge Diorama */
 .main-menu-layout {
   width: 100%;
-  max-width: 1060px;
+  max-width: 1180px;
   display: grid;
-  grid-template-columns: 1.25fr 0.9fr;
-  gap: 32px;
-  align-items: center;
+  grid-template-columns: minmax(320px, 560px) 1fr;
+  gap: 28px;
+  align-items: end;
+  height: 100%;
+  padding-bottom: 10px;
 }
 
-.hero-brand {
+.hero-glass-panel {
+  align-self: center;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+  padding: 24px 26px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(155deg, rgba(4, 16, 27, 0.84) 0%, rgba(12, 41, 63, 0.68) 100%);
+  border: 1px solid rgba(104, 225, 242, 0.28);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 28px 75px rgba(2, 9, 16, 0.72), inset 0 1px 0 rgba(237, 248, 252, 0.14);
+}
+
+.hero-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .hero-tagline {
   display: inline-block;
-  align-self: flex-start;
   padding: 5px 12px;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--ice-cyan);
   background: rgba(104, 225, 242, 0.12);
-  border: 1px solid rgba(104, 225, 242, 0.32);
+  border: 1px solid rgba(104, 225, 242, 0.34);
+}
+
+.hero-tech-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--aurora-teal);
+  background: rgba(41, 201, 181, 0.14);
+  border: 1px solid rgba(41, 201, 181, 0.38);
+}
+
+.hero-heading-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .hero-title {
   font-family: var(--font-display);
-  font-size: clamp(2.2rem, 4.4vw, 3.65rem);
+  font-size: clamp(2.1rem, 4vw, 3.3rem);
   font-weight: 800;
-  line-height: 1.03;
+  line-height: 1.02;
   letter-spacing: -0.02em;
-  color: var(--snow-white);
-  text-shadow: 0 10px 32px rgba(4, 16, 27, 0.85);
+  background: linear-gradient(180deg, #ffffff 10%, #bfefff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 8px 24px rgba(4, 16, 27, 0.85));
 }
 
 .hero-subtitle {
   font-family: var(--font-display);
-  font-size: clamp(1.1rem, 2vw, 1.5rem);
-  font-weight: 600;
+  font-size: clamp(1rem, 1.7vw, 1.32rem);
+  font-weight: 700;
   color: var(--aurora-violet);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.14em;
 }
 
 .hero-desc {
-  max-width: 48ch;
-  font-size: 0.98rem;
-  line-height: 1.6;
+  font-size: 0.92rem;
+  line-height: 1.56;
   color: var(--text-secondary);
+}
+
+.hero-feature-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feature-chip {
+  padding: 5px 11px;
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--snow-white);
+  background: rgba(22, 74, 104, 0.48);
+  border: 1px solid rgba(104, 225, 242, 0.2);
 }
 
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 6px;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.btn--hero {
+  padding: 13px 26px;
+  font-size: 1.02rem;
+  box-shadow: 0 10px 30px rgba(41, 201, 181, 0.38), 0 0 18px rgba(104, 225, 242, 0.25);
+}
+
+.stage-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(104, 225, 242, 0.16);
+}
+
+.stage-pill {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: var(--radius-sm);
+  background: rgba(7, 26, 43, 0.72);
+  border: 1px solid rgba(104, 225, 242, 0.18);
+  text-align: left;
+  overflow: hidden;
+  transition: transform 150ms var(--ease-out), border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+
+.stage-pill--active {
+  border-color: var(--aurora-teal);
+  background: rgba(41, 201, 181, 0.16);
+}
+
+.stage-pill--locked {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.stage-pill-num {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ice-cyan);
+}
+
+.stage-pill-title {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--snow-white);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stage-pill-meta {
+  font-size: 0.7rem;
+  color: var(--hazard-amber);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .stage-pill:not(:disabled):hover {
+    transform: translateY(-2px);
+    border-color: var(--ice-cyan);
+    background: rgba(22, 74, 104, 0.78);
+  }
 }
 
 /* Expedition Summary Side Card */
 .menu-side-card {
-  background: var(--surface-glass);
-  border: 1px solid var(--border-ice);
+  background: rgba(4, 16, 27, 0.76);
+  border: 1px solid rgba(104, 225, 242, 0.24);
   border-radius: var(--radius-lg);
-  padding: 22px;
+  padding: 18px 20px;
   backdrop-filter: blur(14px);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   box-shadow: 0 24px 60px rgba(4, 16, 27, 0.6);
+  justify-self: end;
+  width: 100%;
+  max-width: 380px;
+}
+
+.side-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.side-card-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--aurora-teal);
+  background: rgba(41, 201, 181, 0.14);
+  border: 1px solid rgba(41, 201, 181, 0.35);
 }
 
 .side-card-title {
   font-family: var(--font-display);
-  font-size: 1.08rem;
+  font-size: 1.04rem;
   font-weight: 700;
   color: var(--ice-cyan);
 }
@@ -130,7 +268,7 @@
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
+  gap: 8px;
 }
 
 .stat-tile {
@@ -173,6 +311,12 @@
 
 .panel-modal--compact {
   max-width: 520px;
+}
+
+.panel-modal--victory {
+  background: linear-gradient(155deg, rgba(6, 15, 32, 0.92) 0%, rgba(16, 36, 64, 0.88) 55%, rgba(34, 24, 68, 0.9) 100%);
+  border: 1.5px solid rgba(41, 201, 181, 0.55);
+  box-shadow: 0 28px 90px rgba(2, 6, 18, 0.88), 0 0 38px rgba(146, 122, 255, 0.25);
 }
 
 .panel-header {

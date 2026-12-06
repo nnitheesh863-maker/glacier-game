@@ -56,8 +56,9 @@ export class WorldBuilder3D {
       snow: new THREE.MeshStandardMaterial({
         map: t.snowColor || null,
         bumpMap: t.snowBump || null,
-        bumpScale: 0.1,
-        roughness: 0.65,
+        bumpScale: 0.14,
+        color: 0xaad4eb,
+        roughness: 0.84,
         metalness: 0.04,
       }),
       timber: new THREE.MeshStandardMaterial({
@@ -143,7 +144,7 @@ export class WorldBuilder3D {
     // 1. Sculpted vertex-displaced granite & snow cliff face behind the playable path
     const cliffW = worldW + 46;
     const cliffH = 44;
-    const cliffGeom = new THREE.PlaneGeometry(cliffW, cliffH, 68, 28);
+    const cliffGeom = new THREE.PlaneGeometry(cliffW, cliffH, 34, 14);
     const pos = cliffGeom.attributes.position;
     for (let i = 0; i < pos.count; i += 1) {
       const vx = pos.getX(i);
@@ -212,19 +213,19 @@ export class WorldBuilder3D {
       group.add(peakSnow);
     }
 
-    // 4. Diagonal Volumetric Alpine God-Rays (inspired by reference image)
+    // 4. Subtle, high-altitude volumetric light shafts (soft & far behind gameplay so no hard foreground stripes)
     const rayMat = new THREE.MeshBasicMaterial({
-      color: 0x9ce6ff,
+      color: 0x68d4ff,
       transparent: true,
-      opacity: 0.08,
+      opacity: 0.04,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    for (let i = 0; i < 6; i += 1) {
-      const ray = new THREE.Mesh(new THREE.ConeGeometry(6.8, 48, 18, 1, true), rayMat);
-      ray.position.set(4 + i * (worldW / 5), 20, -6.5);
-      ray.rotation.z = -0.52;
+    for (let i = 0; i < 4; i += 1) {
+      const ray = new THREE.Mesh(new THREE.ConeGeometry(4.2, 34, 14, 1, true), rayMat);
+      ray.position.set(8 + i * (worldW / 3.5), 22, -10.5);
+      ray.rotation.z = -0.45;
       group.add(ray);
     }
 
@@ -238,9 +239,9 @@ export class WorldBuilder3D {
       }
       auroraGeom.computeVertexNormals();
       const auroraMat = new THREE.MeshBasicMaterial({
-        color: band === 1 ? 0x927aff : 0x29c9b5,
+        color: band === 0 ? 0x38ffd8 : band === 1 ? 0xc875ff : 0xffc675,
         transparent: true,
-        opacity: (0.19 - band * 0.03) * (sceneData.auroraIntensity ?? 0.65),
+        opacity: (0.28 - band * 0.04) * Math.max(0.65, sceneData.auroraIntensity ?? 0.8),
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
@@ -252,12 +253,12 @@ export class WorldBuilder3D {
       handles.auroraMeshes.push(ribbon);
     }
 
-    // 6. Layered Drifting Abyss Mist Planes
+    // 6. Rich Dark Abyss Mist Planes (deep midnight-navy depth contrast)
     for (let m = 0; m < 2; m += 1) {
       const mistMat = new THREE.MeshBasicMaterial({
-        color: m === 0 ? 0x0b253b : 0x133b59,
+        color: m === 0 ? 0x05101d : 0x0c243b,
         transparent: true,
-        opacity: m === 0 ? 0.84 : 0.34,
+        opacity: m === 0 ? 0.88 : 0.42,
         depthWrite: false,
       });
       const mist = new THREE.Mesh(new THREE.PlaneGeometry(worldW + 70, 56), mistMat);
@@ -762,71 +763,75 @@ export class WorldBuilder3D {
     const ey = to3DY(eg.y + eg.h);
 
     const arch = new THREE.Group();
-    arch.position.set(ex, ey, -0.3);
+    arch.position.set(ex, ey, -0.25);
 
-    // Carved stone mountain sanctuary gate (directly matching the reference image's carved stone portal!)
-    const step1 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.22, 1.8), this.mats.rock);
-    step1.position.set(0, 0.11, 0.25);
+    // Carved Stone Alpine Home / Mountain Sanctuary Entrance
+    const step1 = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.24, 2.1), this.mats.rock);
+    step1.position.set(0, 0.12, 0.3);
     arch.add(step1);
 
-    const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.75, 3.3, 1.25), this.mats.rock);
-    leftPillar.position.set(-1.12, 1.65, 0);
+    const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.78, 3.4, 1.35), this.mats.rock);
+    leftPillar.position.set(-1.18, 1.7, 0);
     leftPillar.castShadow = true;
     arch.add(leftPillar);
 
-    const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(0.75, 3.3, 1.25), this.mats.rock);
-    rightPillar.position.set(1.12, 1.65, 0);
+    const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(0.78, 3.4, 1.35), this.mats.rock);
+    rightPillar.position.set(1.18, 1.7, 0);
     rightPillar.castShadow = true;
     arch.add(rightPillar);
 
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.85, 1.4), this.mats.rock);
-    lintel.position.set(0, 3.4, 0);
+    // Warm Timber Sanctuary Gable & Snow Roof (looks like a cozy alpine refuge/home!)
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.72, 1.5), this.mats.timber);
+    lintel.position.set(0, 3.45, 0);
     lintel.castShadow = true;
     arch.add(lintel);
 
-    const roofSnow = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.26, 1.48), this.mats.snow);
-    roofSnow.position.set(0, 3.92, 0);
-    arch.add(roofSnow);
+    const roofPitch = new THREE.Mesh(new THREE.ConeGeometry(2.55, 1.35, 4), this.mats.snow);
+    roofPitch.rotation.y = Math.PI / 4;
+    roofPitch.position.set(0, 4.45, 0);
+    arch.add(roofPitch);
 
-    const portalMat = new THREE.MeshBasicMaterial({
-      color: 0x68e1f2,
+    // Cozy glowing interior recess behind the stone threshold so Lyra visibly walks INSIDE the home
+    const interiorBack = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 3.2, 1.4),
+      this.mats.rock
+    );
+    interiorBack.position.set(0, 1.6, -1.25);
+    arch.add(interiorBack);
+
+    // Warm Golden Hearth Glow inside the Sanctuary Home Doorway
+    const hearthMat = new THREE.MeshBasicMaterial({
+      color: 0xffbe6b,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.58,
       side: THREE.DoubleSide,
     });
-    const portal = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 2.85), portalMat);
-    portal.position.set(0, 1.55, -0.08);
+    const portal = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.9), hearthMat);
+    portal.position.set(0, 1.55, -0.52);
     arch.add(portal);
 
-    // Swirling dual portal rings
-    const ringOuter = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.045, 8, 28), this.mats.tealGlow);
-    ringOuter.position.set(0, 1.6, 0.08);
+    // Flanking warm wall sconces beside the home door
+    for (const sx of [-1.2, 1.2]) {
+      const sconce = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), this.mats.amberGlow);
+      sconce.position.set(sx, 2.15, 0.78);
+      arch.add(sconce);
+    }
+
+    // Swirling Aurora & Gold Welcome Rings
+    const ringOuter = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.048, 8, 28), this.mats.tealGlow);
+    ringOuter.position.set(0, 1.6, 0.14);
     arch.add(ringOuter);
 
-    const ringInner = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.035, 8, 24), this.mats.violetGlow);
-    ringInner.position.set(0, 1.6, 0.14);
+    const ringInner = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.036, 8, 24), this.mats.amberGlow);
+    ringInner.position.set(0, 1.6, 0.2);
     arch.add(ringInner);
 
-    // Tall vertical aurora extraction beacon above the sanctuary
-    const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.22, 0.75, 14, 14, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: 0x29c9b5,
-        transparent: true,
-        opacity: 0.14,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      })
-    );
-    beam.position.set(0, 10.5, 0);
-    arch.add(beam);
-
-    const beaconLight = new THREE.PointLight(0x29c9b5, 4.2, 11);
-    beaconLight.position.set(0, 1.9, 0.8);
+    // Warm + Teal Dual Home Beacon Lights
+    const beaconLight = new THREE.PointLight(0xffb55c, 4.5, 12);
+    beaconLight.position.set(0, 1.85, 1.1);
     arch.add(beaconLight);
 
     group.add(arch);
-    handles.exitPortal = { portal, ringOuter, ringInner, beaconLight };
+    handles.exitPortal = { portal, ringOuter, ringInner, beaconLight, hearthMat };
   }
 }

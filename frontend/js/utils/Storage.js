@@ -11,6 +11,7 @@ const DEFAULT_DATA = {
     sfxVolume: 0.75,
     muted: false,
     reducedMotion: false,
+    highGraphics: true,
     showTouchControls: 'auto',
   },
   progress: {

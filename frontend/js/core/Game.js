@@ -15,6 +15,7 @@ import { Renderer } from '../engine/Renderer.js';
 import { Renderer3D } from '../three/Renderer3D.js';
 import { Player } from '../entities/Player.js';
 import { LevelManager } from '../systems/LevelManager.js';
+import { LEVELS_LIST } from '../levels/levelConfig.js';
 import { PuzzleManager } from '../systems/PuzzleManager.js';
 import { HazardManager } from '../systems/HazardManager.js';
 import { ScoreManager } from '../systems/ScoreManager.js';
@@ -33,10 +34,7 @@ export class Game {
     this.input = new InputManager();
     this.particles = new ParticleSystem();
     this.lighting = new LightingSystem();
-    const renderer3d = new Renderer3D(canvas);
-    this.renderer = renderer3d.webglReady
-      ? renderer3d
-      : new Renderer(canvas, this.assetLoader, this.lighting);
+    this.renderer = null;
     this._lastWindForce = 0;
 
     this.saveManager = new SaveManager(this.eventBus);
@@ -62,17 +60,40 @@ export class Game {
     this.loop = new GameLoop({
       update: (dt) => this.update(dt),
       render: (alpha, rawDt) => this.render(alpha, rawDt),
+      onFps: (fps) => this.eventBus.emit('hud:fps', { fps }),
     });
   }
 
   async boot() {
     this.gameState.set(GAME_STATES.LOADING);
-    await this.assetLoader.loadAll();
+    const loaderEl = document.getElementById('boot-loader');
+    const loaderText = document.getElementById('boot-status-text');
+    const loaderBar = document.getElementById('boot-bar-fill');
+    const setLoader = (pct, msg) => {
+      if (loaderBar) loaderBar.style.width = `${pct}%`;
+      if (loaderText && msg) loaderText.textContent = msg;
+    };
+    const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+
+    setLoader(18, 'Awakening Glacier Engine...');
+    await nextFrame();
+    await this.assetLoader.loadAll((p, msg) => setLoader(18 + p * 22, msg));
+
+    setLoader(50, 'Forging 3D Alpine World & HDR Bloom...');
+    await nextFrame();
+    const renderer3d = new Renderer3D(this.canvas);
+    this.renderer = renderer3d.webglReady
+      ? renderer3d
+      : new Renderer(this.canvas, this.assetLoader, this.lighting);
+
+    setLoader(85, 'Calibrating Stroboscope Systems...');
+    await nextFrame();
 
     // Apply persisted settings
     const settings = this.saveManager.getSettings();
     this.audio.setSettings(settings);
     this.camera.reducedMotion = Boolean(settings.reducedMotion);
+    this.renderer.setBloomEnabled?.(settings.highGraphics !== false);
     this.hud.updateTouchVisibility(settings.showTouchControls);
 
     // Wire audio gesture unlock
@@ -121,17 +142,21 @@ export class Game {
 
     this.eventBus.on('settings:updated', (s) => {
       this.camera.reducedMotion = Boolean(s.reducedMotion);
+      this.renderer.setBloomEnabled?.(s.highGraphics !== false);
     });
 
     this.eventBus.on('puzzle:flash', (payload) => {
       this.saveManager.emitLiveEvent('game:flash', payload);
     });
 
-    // Connect backend asynchronously (never blocks offline play)
+    // Connect backend asynchronously (never blocks boot or offline play)
     this.saveManager.connectBackend();
 
+    setLoader(100, 'Ready for Ascent');
     this.sceneManager.showMainMenu();
     this.loop.start();
+    await nextFrame();
+    if (loaderEl) loaderEl.classList.add('done');
   }
 
   _bindStatusBar() {
@@ -178,25 +203,42 @@ export class Game {
 
   startLevel(levelId) {
     this.audio.initOnGesture();
-    this.sceneManager.fadeTransition(() => {
-      this._initLevel(levelId);
-      this.sceneManager.showGameplay();
-    });
+    const cfg = LEVELS_LIST.find((l) => l.id === Number(levelId)) || LEVELS_LIST[0];
+    this.sceneManager.fadeTransition(
+      () => {
+        this._initLevel(levelId);
+        this.sceneManager.showGameplay();
+      },
+      {
+        tag: `STAGE ${String(cfg.id).padStart(2, '0')} · ${cfg.difficulty.toUpperCase()}`,
+        title: cfg.title,
+        subtitle: cfg.subtitle,
+      }
+    );
   }
 
   restartLevel() {
     if (!this.scene) return;
     this.audio.initOnGesture();
-    this.sceneManager.fadeTransition(() => {
-      this._initLevel(this.scene.id);
-      this.sceneManager.showGameplay();
-    });
+    this.sceneManager.fadeTransition(
+      () => {
+        this._initLevel(this.scene.id);
+        this.sceneManager.showGameplay();
+      },
+      {
+        tag: `RESTART · STAGE ${String(this.scene.id).padStart(2, '0')}`,
+        title: this.scene.title,
+        subtitle: 'Resetting gears, cornices & stroboscopes...',
+      }
+    );
   }
 
   _initLevel(levelId) {
     const scene = this.levelManager.loadLevel(levelId);
     this.scene = scene;
     this.player.reset(scene.spawn.x, scene.spawn.y);
+    this.player.enterDoorFacing = false;
+    scene.enterHomeProgress = 0;
     scene.player = this.player;
     this.renderer.invalidateLevelCache?.();
     this.particles.clear();
@@ -267,9 +309,34 @@ export class Game {
 
     const scene = this.scene;
 
-    // Victory pose brief cinematic delay before showing summary card
+    // Walk onto the step, turn toward the glowing home doorway, and walk inside before Victory screen
     if (this._victoryDelay > 0) {
       this._victoryDelay -= dt;
+      const totalDur = 1.65;
+      const elapsed = Math.min(1, (totalDur - this._victoryDelay) / totalDur);
+      const targetX = scene.exitGate.x + scene.exitGate.w * 0.5 - this.player.w * 0.5;
+      this.player.x += (targetX - this.player.x) * Math.min(1, dt * 8);
+
+      if (elapsed < 0.28) {
+        // Phase 1: Walk horizontally to center of the home threshold
+        this.player.enterDoorFacing = false;
+        this.player.vx = 135;
+        this.player.victoryPose = false;
+        scene.enterHomeProgress = 0;
+      } else if (elapsed < 0.82) {
+        // Phase 2: Turn toward the door (-Z) and walk inside the warm glowing home
+        this.player.enterDoorFacing = true;
+        this.player.vx = 145;
+        this.player.victoryPose = false;
+        scene.enterHomeProgress = (elapsed - 0.28) / 0.54;
+      } else {
+        // Phase 3: Pause inside the warm sanctuary with celebratory pose
+        this.player.enterDoorFacing = true;
+        this.player.vx = 0;
+        this.player.victoryPose = true;
+        scene.enterHomeProgress = 1;
+      }
+
       this.player.updateTimers(dt, this.audio, this.particles);
       this.camera.update(dt, this.player.x, this.player.y, 0);
       this.particles.update(dt, this.camera.x, LOGICAL_WIDTH, LOGICAL_HEIGHT, scene.stormIntensity, 0);
@@ -428,8 +495,9 @@ export class Game {
   }
 
   _triggerLevelClear() {
-    this.player.victoryPose = true;
-    this.player.vx = 0;
+    this.player.facing = 1;
+    this.player.vx = 120;
+    this.scene.enterHomeProgress = 0;
     this.camera.setVictoryZoom(true);
     this.audio.playVictory();
     this.particles.emitBurst(
@@ -439,10 +507,11 @@ export class Game {
       PALETTE.auroraTeal,
       210
     );
-    this._victoryDelay = 1.05;
+    this._victoryDelay = 1.65;
   }
 
   render(_alpha, rawDt) {
+    if (!this.renderer) return;
     if (
       this.gameState.is(GAME_STATES.PLAYING) ||
       this.gameState.is(GAME_STATES.PAUSED) ||

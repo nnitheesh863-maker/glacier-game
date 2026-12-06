@@ -14,11 +14,11 @@ export class SaveManager {
       storageMode: 'local', // 'mongodb' | 'memory' | 'local'
       activeClimbers: 1,
     };
+    const host = window.location.hostname || 'localhost';
     const isLocalStatic =
       window.location.protocol === 'file:' ||
-      (['localhost', '127.0.0.1'].includes(window.location.hostname) &&
-        ['3000', '5173', '5500', '8080'].includes(window.location.port));
-    this.backendOrigin = isLocalStatic ? 'http://localhost:3050' : '';
+      (['3000', '5173', '5500', '8080'].includes(window.location.port));
+    this.backendOrigin = isLocalStatic ? `http://${host}:3050` : '';
     this.apiBase = `${this.backendOrigin}/api`;
   }
 
@@ -171,8 +171,11 @@ export class SaveManager {
   }
 
   async connectBackend() {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 1600);
     try {
-      const healthRes = await fetch(`${this.apiBase}/health`);
+      const healthRes = await fetch(`${this.apiBase}/health`, { signal: ctrl.signal });
+      clearTimeout(timer);
       if (healthRes.ok) {
         const health = await healthRes.json();
         this.connectionState.online = true;
@@ -180,6 +183,7 @@ export class SaveManager {
         this.eventBus.emit('connection:updated', this.connectionState);
       }
     } catch {
+      clearTimeout(timer);
       this.connectionState.online = false;
       this.connectionState.storageMode = 'local';
       this.eventBus.emit('connection:updated', this.connectionState);

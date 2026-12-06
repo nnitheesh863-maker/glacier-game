@@ -147,8 +147,8 @@ test('3D CharacterRig3D animates all 11 states and WorldBuilder3D constructs all
 
     // Verify 3D camera frustum contains spawn player on both 16:9 desktop and 9:19 portrait phone
     const px = to3DX(scene.spawn.x + 13);
-    const lookX = px + 2.6;
-    for (const [aspect, fov, distZ] of [[16 / 9, 44, 17.5], [390 / 844, 58, 20.5]]) {
+    for (const [aspect, fov, distZ, ahead] of [[16 / 9, 44, 17.5, 2.5], [390 / 844, 58, 22.5, 1.8]]) {
+      const lookX = px + ahead;
       const halfW = distZ * Math.tan((fov * Math.PI) / 360) * aspect;
       assert.ok(px >= lookX - halfW && px <= lookX + halfW, `Player offscreen for level ${id} at aspect ${aspect}`);
     }

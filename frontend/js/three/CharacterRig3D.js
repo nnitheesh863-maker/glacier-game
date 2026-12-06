@@ -20,76 +20,87 @@ export class CharacterRig3D {
 
   _buildRig() {
     const skinMat = new THREE.MeshStandardMaterial({
-      color: 0xf7cfba,
-      roughness: 0.42,
+      color: 0xfad2be,
+      roughness: 0.4,
       metalness: 0.02,
     });
     const blushMat = new THREE.MeshStandardMaterial({
-      color: 0xec8e84,
-      roughness: 0.55,
+      color: 0xf27d7d,
+      roughness: 0.5,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.52,
     });
     const hairMat = new THREE.MeshStandardMaterial({
-      color: 0x42201b,
-      roughness: 0.34,
-      metalness: 0.14,
+      color: 0x8f2d1e,
+      roughness: 0.32,
+      metalness: 0.16,
+      emissive: 0x240704,
+      emissiveIntensity: 0.25,
     });
+    // Vivid Crimson-Coral & Gold Expedition Parka so Lyra pops brilliantly against snow & glacier blue
     const parkaMainMat = new THREE.MeshStandardMaterial({
-      color: 0xf0f9fd,
-      roughness: 0.46,
-      metalness: 0.06,
+      color: 0xe63956,
+      roughness: 0.42,
+      metalness: 0.08,
+      emissive: 0x3b0711,
+      emissiveIntensity: 0.28,
     });
     const parkaTealMat = new THREE.MeshStandardMaterial({
-      color: 0x167d8e,
-      roughness: 0.36,
-      metalness: 0.2,
+      color: 0x19a89d,
+      roughness: 0.34,
+      metalness: 0.22,
+      emissive: 0x063834,
+      emissiveIntensity: 0.25,
     });
     const skirtMat = new THREE.MeshStandardMaterial({
-      color: 0x113d56,
-      roughness: 0.5,
+      color: 0xb82442,
+      roughness: 0.45,
       metalness: 0.12,
+      emissive: 0x2b050d,
+      emissiveIntensity: 0.22,
       side: THREE.DoubleSide,
     });
     const pantsMat = new THREE.MeshStandardMaterial({
-      color: 0x122233,
-      roughness: 0.62,
-      metalness: 0.06,
+      color: 0x1c4566,
+      roughness: 0.52,
+      metalness: 0.1,
     });
     const bootMat = new THREE.MeshStandardMaterial({
-      color: 0x1a1518,
+      color: 0x5e3023,
       roughness: 0.38,
-      metalness: 0.25,
+      metalness: 0.24,
     });
     const furMat = new THREE.MeshStandardMaterial({
-      color: 0xe6f2f8,
+      color: 0xdccfc4,
       roughness: 0.94,
       metalness: 0,
     });
     const goldMat = new THREE.MeshStandardMaterial({
-      color: 0xffc069,
-      roughness: 0.22,
+      color: 0xffca63,
+      roughness: 0.2,
       metalness: 0.92,
-      emissive: 0x472804,
-      emissiveIntensity: 0.35,
+      emissive: 0x5c3404,
+      emissiveIntensity: 0.45,
     });
     const cloakOuterMat = new THREE.MeshStandardMaterial({
-      color: 0x5c3ea8,
-      roughness: 0.58,
-      metalness: 0.1,
+      color: 0x8a4fff,
+      roughness: 0.48,
+      metalness: 0.12,
+      emissive: 0x2f1266,
+      emissiveIntensity: 0.45,
       side: THREE.DoubleSide,
     });
     const cloakTrimMat = new THREE.MeshStandardMaterial({
-      color: 0x29c9b5,
-      emissive: 0x14665d,
-      emissiveIntensity: 0.45,
-      roughness: 0.42,
+      color: 0x38f2d7,
+      emissive: 0x18a38f,
+      emissiveIntensity: 0.85,
+      roughness: 0.35,
       side: THREE.DoubleSide,
     });
     const cyanGlowMat = new THREE.MeshStandardMaterial({
-      color: 0x7ef0ff,
-      emissive: 0x29c9b5,
-      emissiveIntensity: 2.1,
+      color: 0x7ef5ff,
+      emissive: 0x32f0d4,
+      emissiveIntensity: 2.4,
       roughness: 0.12,
       metalness: 0.25,
     });
@@ -354,12 +365,12 @@ export class CharacterRig3D {
     this.rightArm.shoulder.position.set(0, 0.45, -0.205);
     this.torso.add(this.rightArm.shoulder);
 
-    // Hero 3-point glow (warm face fill + cyan crystal aura)
-    this.faceFill = new THREE.PointLight(0xffdfc4, 1.35, 3.8, 1.6);
+    // Hero 3-point glow (balanced warm face fill + cyan crystal aura without blowing out highlights)
+    this.faceFill = new THREE.PointLight(0xffdfc4, 0.72, 3.6, 1.7);
     this.faceFill.position.set(0.55, 1.55, 0.75);
     this.root.add(this.faceFill);
 
-    this.lanternLight = new THREE.PointLight(0x68e1f2, 2.8, 8.5, 1.4);
+    this.lanternLight = new THREE.PointLight(0x68e1f2, 1.8, 7.5, 1.5);
     this.lanternLight.position.set(0.45, 1.25, 0.55);
     this.root.add(this.lanternLight);
   }
@@ -446,7 +457,11 @@ export class CharacterRig3D {
     const state = player.anim.state;
     const t = player.anim.time;
 
-    const targetRotY = player.facing >= 0 ? 0 : Math.PI;
+    const targetRotY = player.enterDoorFacing
+      ? Math.PI / 2
+      : player.facing >= 0
+        ? 0
+        : Math.PI;
     let diff = targetRotY - this.bodyPivot.rotation.y;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;

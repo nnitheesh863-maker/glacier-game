@@ -19,6 +19,10 @@ export class SceneManager {
     this.statusBar = document.getElementById('menu-status-bar');
     this.mount = document.getElementById('screen-mount');
     this.veil = document.getElementById('transition-veil');
+    this.veilTag = document.getElementById('veil-stage-tag');
+    this.veilTitle = document.getElementById('veil-stage-title');
+    this.veilSub = document.getElementById('veil-stage-sub');
+    this.veilBar = document.getElementById('veil-bar-fill');
 
     this.callbacks = {};
     this._returnToState = GAME_STATES.MAIN_MENU;
@@ -28,11 +32,19 @@ export class SceneManager {
     this.callbacks = callbacks;
   }
 
-  async fadeTransition(fn) {
+  async fadeTransition(fn, meta = null) {
+    if (this.veilTag) this.veilTag.textContent = meta?.tag || 'EXPEDITION';
+    if (this.veilTitle) this.veilTitle.textContent = meta?.title || 'Crevasse Bridge';
+    if (this.veilSub) this.veilSub.textContent = meta?.subtitle || 'Synchronizing instruments...';
+    if (this.veilBar) this.veilBar.style.width = '18%';
+
     this.veil.classList.add('active');
     await new Promise((r) => setTimeout(r, 180));
+    if (this.veilBar) this.veilBar.style.width = '68%';
     fn();
-    await new Promise((r) => setTimeout(r, 60));
+    await new Promise((r) => setTimeout(r, meta ? 260 : 80));
+    if (this.veilBar) this.veilBar.style.width = '100%';
+    await new Promise((r) => setTimeout(r, 110));
     this.veil.classList.remove('active');
   }
 

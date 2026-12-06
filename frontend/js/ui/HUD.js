@@ -17,6 +17,8 @@ export class HUD {
     this.strobeArc = document.getElementById('hud-strobe-arc');
     this.strobeStatus = document.getElementById('hud-strobe-status');
     this.scoreVal = document.getElementById('hud-score-val');
+    this.fpsVal = document.getElementById('hud-fps-val');
+    this.menuFpsVal = document.getElementById('menu-fps-val');
     this.feedbackBanner = document.getElementById('hud-feedback-banner');
     this.feedbackGrade = document.getElementById('hud-feedback-grade');
     this.feedbackDetail = document.getElementById('hud-feedback-detail');
@@ -88,6 +90,12 @@ export class HUD {
 
     this.eventBus.on('hud:score', ({ score }) => {
       this.scoreVal.textContent = score.toLocaleString();
+    });
+
+    this.eventBus.on('hud:fps', ({ fps }) => {
+      const label = `${fps} FPS`;
+      if (this.fpsVal) this.fpsVal.textContent = label;
+      if (this.menuFpsVal) this.menuFpsVal.textContent = label;
     });
 
     this.eventBus.on('hud:prompt', ({ text, key }) => {

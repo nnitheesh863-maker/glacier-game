@@ -45,15 +45,136 @@ body {
 .transition-veil {
   position: absolute;
   inset: 0;
-  background: var(--navy-950);
+  background: radial-gradient(circle at 25% 20%, rgba(41, 201, 181, 0.34) 0%, transparent 45%),
+    radial-gradient(circle at 80% 75%, rgba(146, 122, 255, 0.38) 0%, transparent 50%),
+    linear-gradient(145deg, #0b2447 0%, #154e7c 52%, #242159 100%);
   opacity: 0;
   pointer-events: none;
   z-index: 40;
-  transition: opacity 260ms var(--ease-out);
+  display: grid;
+  place-items: center;
+  transition: opacity 220ms var(--ease-out);
 }
 
 .transition-veil.active {
   opacity: 1;
+}
+
+.transition-card {
+  text-align: center;
+  max-width: 380px;
+}
+
+/* Instant Animated Stroboscope Boot Loader */
+.boot-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 25% 20%, rgba(41, 201, 181, 0.3) 0%, transparent 45%),
+    radial-gradient(circle at 80% 75%, rgba(146, 122, 255, 0.35) 0%, transparent 50%),
+    linear-gradient(145deg, #0b2447 0%, #154e7c 52%, #242159 100%);
+  transition: opacity 280ms var(--ease-out), visibility 280ms var(--ease-out);
+}
+
+.boot-loader.done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.boot-loader-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 28px 34px;
+  border-radius: var(--radius-lg);
+  background: rgba(7, 26, 43, 0.72);
+  border: 1px solid rgba(104, 225, 242, 0.28);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+  min-width: 280px;
+}
+
+.boot-strobe-spinner {
+  width: 92px;
+  height: 92px;
+  display: grid;
+  place-items: center;
+}
+
+.boot-strobe-svg {
+  width: 100%;
+  height: 100%;
+  animation: strobeSpin 2.4s linear infinite;
+}
+
+.boot-ring-outer {
+  fill: none;
+  stroke: rgba(104, 225, 242, 0.35);
+  stroke-width: 3;
+  stroke-dasharray: 28 14;
+}
+
+.boot-ring-inner {
+  fill: none;
+  stroke: var(--aurora-violet);
+  stroke-width: 3;
+  stroke-dasharray: 46 18;
+}
+
+.boot-blade {
+  fill: var(--aurora-teal);
+}
+
+.boot-core {
+  fill: var(--ice-cyan);
+  animation: corePulse 1.1s ease-in-out infinite alternate;
+}
+
+.boot-title {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--snow-white);
+}
+
+.boot-status {
+  font-size: 0.86rem;
+  color: var(--ice-cyan);
+}
+
+.boot-bar-track {
+  width: 230px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(237, 248, 252, 0.14);
+  overflow: hidden;
+}
+
+.boot-bar-fill {
+  height: 100%;
+  width: 12%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--aurora-violet), var(--ice-cyan), var(--aurora-teal));
+  transition: width 180ms var(--ease-out);
+}
+
+@keyframes strobeSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes corePulse {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .ui-overlay-root {

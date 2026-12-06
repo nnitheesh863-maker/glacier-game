@@ -1,14 +1,27 @@
 import * as THREE from '../vendor/three.module.js';
+import { EffectComposer } from '../vendor/postprocessing/EffectComposer.js';
+import { RenderPass } from '../vendor/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from '../vendor/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from '../vendor/postprocessing/OutputPass.js';
 import { TextureFactory } from './TextureFactory.js';
 import { CharacterRig3D } from './CharacterRig3D.js';
 import { WorldBuilder3D, to3DX, to3DY } from './WorldBuilder3D.js';
 
-const SNOW_COUNT = 1800;
+const SNOW_COUNT = 900;
+
+const LEVEL_PALETTES = {
+  1: { bg: 0x061326, fog: 0x0b213b, hemiSky: 0x6ad4f5, hemiGround: 0x0c1e33, dir: 0xffdfba, rim: 0x29ffd4 },
+  2: { bg: 0x050a1c, fog: 0x0b1533, hemiSky: 0x5caeff, hemiGround: 0x0b132b, dir: 0xd9eeff, rim: 0x8f6bff },
+  3: { bg: 0x08101c, fog: 0x111f30, hemiSky: 0x62c5e8, hemiGround: 0x121b29, dir: 0xffc994, rim: 0xff8a3d },
+  4: { bg: 0x090b1c, fog: 0x131636, hemiSky: 0x7c8dff, hemiGround: 0x14122b, dir: 0xffe2a8, rim: 0xb366ff },
+  5: { bg: 0x10071c, fog: 0x1b0e30, hemiSky: 0x9b7dff, hemiGround: 0x180b26, dir: 0xffcfa3, rim: 0xff4da6 },
+};
 
 export class Renderer3D {
   constructor(canvas) {
     this.canvas = canvas;
     this.webglReady = false;
+    this.bloomEnabled = true;
 
     try {
       this.renderer = new THREE.WebGLRenderer({
@@ -16,12 +29,13 @@ export class Renderer3D {
         antialias: true,
         powerPreference: 'high-performance',
       });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      // Cap DPR at 1.25 to keep HDR Bloom & 3D shadows locked at 60 FPS across laptops & phones
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
       this.renderer.setSize(1280, 720, false);
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFShadowMap;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.18;
+      this.renderer.toneMappingExposure = 0.96;
       this.webglReady = true;
     } catch (err) {
       console.warn('WebGL initialization failed; falling back gracefully:', err);
@@ -29,14 +43,11 @@ export class Renderer3D {
     }
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x061626);
-    this.scene.fog = new THREE.FogExp2(0x0b253b, 0.019);
+    this.scene.background = new THREE.Color(0x071529);
+    this.scene.fog = new THREE.FogExp2(0x0c213b, 0.017);
 
     this.camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.2, 180);
     this.camera.position.set(6, 9.5, 15);
-    this.handleResize();
-    window.addEventListener('resize', () => this.handleResize());
-    window.addEventListener('orientationchange', () => setTimeout(() => this.handleResize(), 120));
 
     this.textures = new TextureFactory().getAll();
     this.worldBuilder = new WorldBuilder3D(this.textures);
@@ -47,16 +58,49 @@ export class Renderer3D {
     this._setupStarfieldAndSky();
     this._setupSnowField();
     this._setupMenuShowcase();
+    this._setupPostProcessing();
+
+    this.handleResize();
+    window.addEventListener('resize', () => this.handleResize());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.handleResize(), 120));
+
+    // Subtle pointer parallax on the landing page diorama
+    this._pointerNdc = { x: 0, y: 0 };
+    window.addEventListener('pointermove', (e) => {
+      this._pointerNdc.x = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+      this._pointerNdc.y = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+    });
 
     this.activeLevelGroup = null;
     this.activeHandles = null;
     this.activeLevelId = null;
     this._clockTime = 0;
-    this._camPos = new THREE.Vector3(4, 8, 15);
+    this._camPos = new THREE.Vector3(4, 8, 17);
     this._camLook = new THREE.Vector3(4, 7, 0);
     this._snapCamera = true;
     this._shockwaves3D = [];
     this._lastFlashPulse = 0;
+  }
+
+  _setupPostProcessing() {
+    const w = this.canvas.parentElement?.clientWidth || 1280;
+    const h = this.canvas.parentElement?.clientHeight || 720;
+    this.composer = new EffectComposer(this.renderer);
+    this.renderPass = new RenderPass(this.scene, this.camera);
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(w, h),
+      0.28, // Crisp HDR glow without washing out bright snow surfaces
+      0.55,
+      0.86  // High threshold so only vivid emissives glow
+    );
+    this.outputPass = new OutputPass();
+    this.composer.addPass(this.renderPass);
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(this.outputPass);
+  }
+
+  setBloomEnabled(enabled) {
+    this.bloomEnabled = Boolean(enabled);
   }
 
   handleResize() {
@@ -68,26 +112,31 @@ export class Renderer3D {
     this.camera.fov = w < h ? 58 : 44;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
+    if (this.composer) {
+      this.composer.setSize(w, h);
+    }
+    if (this.bloomPass) {
+      this.bloomPass.setSize(w, h);
+    }
   }
 
   _setupEnvironmentReflections() {
-    // Procedural alpine aurora PMREM so ice, brass gears, and armor reflect sky light naturally
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color(0x0b253c);
+    envScene.background = new THREE.Color(0x2b8ac4);
 
     const skyLight = new THREE.Mesh(
-      new THREE.SphereGeometry(20, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0x1c597a, side: THREE.BackSide })
+      new THREE.SphereGeometry(20, 14, 10),
+      new THREE.MeshBasicMaterial({ color: 0x4fc3f7, side: THREE.BackSide })
     );
     const auroraStrip = new THREE.Mesh(
       new THREE.PlaneGeometry(30, 8),
-      new THREE.MeshBasicMaterial({ color: 0x39dbc5, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0x52ffd8, side: THREE.DoubleSide })
     );
     auroraStrip.position.set(0, 10, -8);
     const sunSpot = new THREE.Mesh(
-      new THREE.SphereGeometry(3, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xdff6ff })
+      new THREE.SphereGeometry(4, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfff3d9 })
     );
     sunSpot.position.set(-10, 12, 8);
     envScene.add(skyLight, auroraStrip, sunSpot);
@@ -98,38 +147,50 @@ export class Renderer3D {
   }
 
   _setupStarfieldAndSky() {
+    // Radiant Bright Sky Backdrop Sphere (glowing cyan, cobalt, and warm horizon)
+    const skySphere = new THREE.Mesh(
+      new THREE.SphereGeometry(120, 20, 14),
+      new THREE.MeshBasicMaterial({
+        map: this.textures.skyGradient,
+        side: THREE.BackSide,
+        fog: false,
+      })
+    );
+    this.scene.add(skySphere);
+    this.skySphere = skySphere;
+
     const starGeom = new THREE.BufferGeometry();
-    const starCount = 450;
+    const starCount = 320;
     const pos = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i += 1) {
       pos[i * 3] = (Math.random() - 0.2) * 180;
-      pos[i * 3 + 1] = 14 + Math.random() * 48;
-      pos[i * 3 + 2] = -42 - Math.random() * 35;
+      pos[i * 3 + 1] = 15 + Math.random() * 44;
+      pos[i * 3 + 2] = -44 - Math.random() * 32;
     }
     starGeom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const starMat = new THREE.PointsMaterial({
-      color: 0xe6f8ff,
-      size: 0.24,
+      color: 0xffffff,
+      size: 0.26,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.72,
       fog: false,
     });
     this.scene.add(new THREE.Points(starGeom, starMat));
   }
 
   _setupGlobalLights() {
-    const hemi = new THREE.HemisphereLight(0x9be2ff, 0x0a1c2e, 1.05);
+    const hemi = new THREE.HemisphereLight(0x9be2ff, 0x1c4c70, 1.15);
     this.scene.add(hemi);
     this.hemiLight = hemi;
 
-    const dir = new THREE.DirectionalLight(0xd9f4ff, 2.35);
+    const dir = new THREE.DirectionalLight(0xffe8c7, 1.75);
     dir.position.set(-14, 24, 14);
     dir.castShadow = true;
-    dir.shadow.mapSize.width = 1024;
-    dir.shadow.mapSize.height = 1024;
+    dir.shadow.mapSize.width = 512;
+    dir.shadow.mapSize.height = 512;
     dir.shadow.camera.near = 2;
-    dir.shadow.camera.far = 70;
-    const d = 18;
+    dir.shadow.camera.far = 65;
+    const d = 16;
     dir.shadow.camera.left = -d;
     dir.shadow.camera.right = d;
     dir.shadow.camera.top = d;
@@ -138,11 +199,12 @@ export class Renderer3D {
     this.dirLight = dir;
     this.scene.add(dir.target);
 
-    const rim = new THREE.DirectionalLight(0x927aff, 0.8);
+    const rim = new THREE.DirectionalLight(0xc270ff, 1.35);
     rim.position.set(12, 14, -12);
     this.scene.add(rim);
+    this.rimLight = rim;
 
-    this.flashLight = new THREE.PointLight(0x927aff, 0, 24, 1.15);
+    this.flashLight = new THREE.PointLight(0xa27aff, 0, 24, 1.15);
     this.scene.add(this.flashLight);
   }
 
@@ -156,7 +218,7 @@ export class Renderer3D {
     }
     geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const mat = new THREE.PointsMaterial({
-      size: 0.24,
+      size: 0.22,
       map: this.textures.snowParticle,
       transparent: true,
       opacity: 0.82,
@@ -170,57 +232,150 @@ export class Renderer3D {
   _setupMenuShowcase() {
     this.menuGroup = new THREE.Group();
 
+    // Foreground cliff bastion where Lyra stands
     const ridge = new THREE.Mesh(
-      new THREE.BoxGeometry(11, 4.5, 4.2),
+      new THREE.BoxGeometry(10.5, 5.2, 4.6),
       this.worldBuilder.mats.rock
     );
-    ridge.position.set(0, -2.05, 0);
+    ridge.position.set(0.5, -2.4, 0);
     ridge.receiveShadow = true;
     this.menuGroup.add(ridge);
 
     const snowTop = new THREE.Mesh(
-      new THREE.BoxGeometry(11.2, 0.3, 4.4),
+      new THREE.BoxGeometry(10.7, 0.3, 4.8),
       this.worldBuilder.mats.snow
     );
-    snowTop.position.set(0, 0.2, 0);
+    snowTop.position.set(0.5, 0.22, 0);
     snowTop.receiveShadow = true;
     this.menuGroup.add(snowTop);
 
-    // Stone bridge parapet tower + suspension cables behind Lyra on the menu
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.2, 0.65), this.worldBuilder.mats.rock);
-    tower.position.set(3.8, 1.3, -1.2);
+    // Sweeping diagonal suspension bridge extending into the background gorge (echoing reference image!)
+    const bridgeGroup = new THREE.Group();
+    bridgeGroup.position.set(3.2, 0.28, -0.8);
+    bridgeGroup.rotation.y = 0.42;
+    for (let i = 0; i < 14; i += 1) {
+      const plank = new THREE.Mesh(
+        new THREE.BoxGeometry(0.44, 0.12, 1.45),
+        this.worldBuilder.mats.timber
+      );
+      plank.position.set(i * 0.58, -Math.sin((i / 13) * Math.PI) * 0.35, 0);
+      bridgeGroup.add(plank);
+    }
+    for (const pz of [-0.72, 0.72]) {
+      const cableCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.3, 1.15, pz),
+        new THREE.Vector3(3.8, 0.45, pz),
+        new THREE.Vector3(7.9, 1.25, pz),
+      ]);
+      const cable = new THREE.Mesh(
+        new THREE.TubeGeometry(cableCurve, 18, 0.035, 6, false),
+        this.worldBuilder.mats.metal
+      );
+      bridgeGroup.add(cable);
+    }
+    this.menuGroup.add(bridgeGroup);
+
+    // Stone parapet towers + glowing lanterns & warm amber brazier
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(0.68, 2.3, 0.68), this.worldBuilder.mats.rock);
+    tower.position.set(3.4, 1.2, -1.4);
     tower.castShadow = true;
     this.menuGroup.add(tower);
 
-    const towerLantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), this.worldBuilder.mats.cyanGlow);
-    towerLantern.position.set(3.8, 2.55, -1.2);
+    const towerLantern = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.18, 0),
+      this.worldBuilder.mats.cyanGlow
+    );
+    towerLantern.position.set(3.4, 2.55, -1.4);
     this.menuGroup.add(towerLantern);
 
-    const menuCliff = new THREE.Mesh(
-      new THREE.ConeGeometry(16, 34, 6),
+    const brazierFlame = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.2, 0),
+      this.worldBuilder.mats.amberGlow
+    );
+    brazierFlame.position.set(1.0, 1.15, -1.3);
+    this.menuGroup.add(brazierFlame);
+    const brazierPost = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06, 0.09, 0.9, 8),
+      this.worldBuilder.mats.metal
+    );
+    brazierPost.position.set(1.0, 0.6, -1.3);
+    this.menuGroup.add(brazierPost);
+
+    const warmLight = new THREE.PointLight(0xff9e44, 2.4, 7);
+    warmLight.position.set(1.0, 1.25, -1.0);
+    this.menuGroup.add(warmLight);
+
+    // Distant sculpted mountain cliff & sanctuary portal + rotating monumental gear
+    const cliff = new THREE.Mesh(
+      new THREE.ConeGeometry(18, 38, 6),
       this.worldBuilder.mats.cliffFace
     );
-    menuCliff.position.set(5.5, 7, -14);
-    this.menuGroup.add(menuCliff);
+    cliff.position.set(7.5, 8, -15);
+    this.menuGroup.add(cliff);
 
-    const menuRay = new THREE.Mesh(
-      new THREE.ConeGeometry(5.5, 34, 16, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: 0x9ce6ff,
-        transparent: true,
-        opacity: 0.08,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      })
+    const farPortalRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.15, 0.08, 10, 28),
+      this.worldBuilder.mats.tealGlow
     );
-    menuRay.position.set(2.5, 11, -5);
-    menuRay.rotation.z = -0.45;
-    this.menuGroup.add(menuRay);
+    farPortalRing.position.set(8.6, 2.4, -4.4);
+    farPortalRing.rotation.y = -0.35;
+    this.menuGroup.add(farPortalRing);
+    this.menuPortalRing = farPortalRing;
 
+    // Giant rotating clockwork gear behind the bastion
+    const menuGear = new THREE.Group();
+    menuGear.position.set(4.8, 3.3, -4.2);
+    const mgRim = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.22, 10, 28), this.worldBuilder.mats.metal);
+    const mgBrass = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 8, 24), this.worldBuilder.mats.brass);
+    menuGear.add(mgRim, mgBrass);
+    for (let s = 0; s < 6; s += 1) {
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.14, 0.16), this.worldBuilder.mats.metal);
+      sp.rotation.z = (s * Math.PI) / 6;
+      menuGear.add(sp);
+    }
+    this.menuGroup.add(menuGear);
+    this.menuGear = menuGear;
+
+    // Bright colorful aurora ribbons on the landing diorama
+    const auroraColors = [0x38ffd8, 0xd075ff, 0xffc675];
+    for (let b = 0; b < 3; b += 1) {
+      const aurora = new THREE.Mesh(
+        new THREE.PlaneGeometry(38, 4.8, 24, 1),
+        new THREE.MeshBasicMaterial({
+          color: auroraColors[b],
+          transparent: true,
+          opacity: 0.28 - b * 0.04,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      aurora.position.set(3, 10 + b * 2.4, -18 - b * 2);
+      aurora.rotation.x = 0.45;
+      this.menuGroup.add(aurora);
+    }
+
+    for (let r = 0; r < 2; r += 1) {
+      const ray = new THREE.Mesh(
+        new THREE.ConeGeometry(5.5, 36, 16, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: 0x9ce6ff,
+          transparent: true,
+          opacity: 0.085,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      ray.position.set(1.5 + r * 5.2, 12, -5.5);
+      ray.rotation.z = -0.48;
+      this.menuGroup.add(ray);
+    }
+
+    // Heroine Lyra standing proudly on the right-center foreground
     const showcaseChar = new CharacterRig3D();
-    showcaseChar.root.position.set(2.05, 0.36, 0.35);
-    showcaseChar.root.rotation.y = -0.42;
+    showcaseChar.root.position.set(2.25, 0.37, 0.42);
+    showcaseChar.root.rotation.y = -0.52;
     this.menuGroup.add(showcaseChar.root);
     this.menuChar = showcaseChar;
 
@@ -231,7 +386,7 @@ export class Renderer3D {
     const mat = new THREE.MeshBasicMaterial({
       color: colorHex,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.92,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -259,10 +414,27 @@ export class Renderer3D {
     }
   }
 
+  _renderFrame() {
+    if (this.bloomEnabled && this.composer) {
+      try {
+        this.composer.render();
+        return;
+      } catch (err) {
+        console.warn('Bloom composer fallback to standard WebGL render:', err);
+        this.bloomEnabled = false;
+      }
+    }
+    this.renderer.render(this.scene, this.camera);
+  }
+
   renderMenuBackdrop(dt) {
     if (!this.webglReady) return;
     this._clockTime += dt;
     this.menuGroup.visible = true;
+    if (this.skySphere) this.skySphere.visible = true;
+    this.scene.background.setHex(0x1b6ea6);
+    this.scene.fog.color.setHex(0x287eb0);
+    this.scene.fog.density = 0.012;
     if (this.activeLevelGroup) this.activeLevelGroup.visible = false;
     this.characterRig.root.visible = false;
 
@@ -270,17 +442,24 @@ export class Renderer3D {
       facing: -1,
       vx: 0,
       anim: { state: 'idle', time: this._clockTime },
-    }, -28);
+    }, -32);
+
+    if (this.menuGear) this.menuGear.rotation.z -= dt * 0.38;
+    if (this.menuPortalRing) this.menuPortalRing.rotation.z += dt * 0.9;
+
+    const parX = this._pointerNdc.x * 0.45;
+    const parY = this._pointerNdc.y * 0.25;
+    const isPortrait = this.camera.aspect < 1;
 
     this.camera.position.set(
-      Math.sin(this._clockTime * 0.28) * 0.65 + 0.75,
-      2.1 + Math.cos(this._clockTime * 0.34) * 0.14,
-      6.1
+      Math.sin(this._clockTime * 0.28) * 0.45 + (isPortrait ? 2.1 : 0.45) + parX,
+      2.15 + Math.cos(this._clockTime * 0.34) * 0.12 - parY,
+      isPortrait ? 7.6 : 6.2
     );
-    this.camera.lookAt(1.35, 1.38, 0);
+    this.camera.lookAt(isPortrait ? 2.1 : 1.55, 1.4, -0.5);
 
-    this._updateSnow(dt, 0, 0, 0.45, -22);
-    this.renderer.render(this.scene, this.camera);
+    this._updateSnow(dt, 1.5, 1.5, 0.45, -24);
+    this._renderFrame();
   }
 
   _ensureLevelBuilt(levelScene) {
@@ -307,32 +486,51 @@ export class Renderer3D {
     this.activeLevelGroup.visible = true;
     this.characterRig.root.visible = true;
 
-    const dark = levelScene.ambientDarkness ?? 0.35;
-    this.hemiLight.intensity = 1.2 - dark * 0.55;
-    this.dirLight.intensity = 2.5 - dark * 0.9;
-    this.scene.fog.density = 0.014 + (levelScene.stormIntensity ?? 0.25) * 0.016;
+    const pal = LEVEL_PALETTES[levelScene.id] || LEVEL_PALETTES[1];
+    this.scene.background.setHex(pal.bg);
+    this.scene.fog.color.setHex(pal.fog);
+    this.hemiLight.color.setHex(pal.hemiSky);
+    this.hemiLight.groundColor.setHex(pal.hemiGround);
+    this.dirLight.color.setHex(pal.dir);
+    if (this.rimLight) this.rimLight.color.setHex(pal.rim);
 
-    // Sync Player 3D Rig
+    const dark = levelScene.ambientDarkness ?? 0.35;
+    this.hemiLight.intensity = 1.05 - dark * 0.35;
+    this.dirLight.intensity = 1.75 - dark * 0.45;
+    this.scene.fog.density = 0.015 + (levelScene.stormIntensity ?? 0.25) * 0.014;
+    if (this.skySphere) {
+      // Keep the bright gradient sky visible on the Main Menu, and deep rich dark palettes during levels
+      this.skySphere.visible = false;
+      this.skySphere.position.x = levelScene.player ? to3DX(levelScene.player.x) : 0;
+    }
+
     const p = levelScene.player;
     if (p) {
       const px = to3DX(p.x + p.w * 0.5);
       const py = to3DY(p.y + p.h) + 0.04;
-      this.characterRig.root.position.set(px, py, 0.25);
+      // Smoothly walk straight into the warm Home Sanctuary doorway (z: 0.25 -> -0.5) on victory!
+      const enterProgress = levelScene.enterHomeProgress ?? 0;
+      const pz = 0.25 - enterProgress * 0.75;
+      this.characterRig.root.position.set(px, py, pz);
+      this.characterRig.root.scale.setScalar(1 - enterProgress * 0.12);
       this.characterRig.update(dt, p, windForce);
 
       this.dirLight.position.set(px - 12, py + 20, 14);
       this.dirLight.target.position.set(px, py, 0);
     }
 
-    // Detect fresh stroboscope flash trigger to spawn a 3D shockwave torus
     const curFlash = levelScene.flashPulse ?? 0;
     if (curFlash > this._lastFlashPulse + 0.2 && p) {
-      this._spawnShockwave3D(to3DX(p.x + p.w * 0.5), to3DY(p.y + p.h * 0.5), 0.35, curFlash > 0.8 ? 0x927aff : 0x29c9b5);
+      this._spawnShockwave3D(
+        to3DX(p.x + p.w * 0.5),
+        to3DY(p.y + p.h * 0.5),
+        0.35,
+        curFlash > 0.8 ? 0x927aff : 0x29c9b5
+      );
     }
     this._lastFlashPulse = curFlash;
     this._updateShockwaves3D(dt);
 
-    // Sync Gears
     for (const g of levelScene.gears) {
       const h = this.activeHandles.gears.get(g.id);
       if (!h) continue;
@@ -352,7 +550,6 @@ export class Renderer3D {
       }
     }
 
-    // Sync Stroboscopes
     for (const s of levelScene.stroboscopes) {
       const h = this.activeHandles.stroboscopes.get(s.id);
       if (!h) continue;
@@ -364,7 +561,6 @@ export class Renderer3D {
       h.light.intensity = s.flashTimer > 0 ? 7.5 : 1.8;
     }
 
-    // Sync Bridges
     for (const b of levelScene.bridges) {
       const h = this.activeHandles.bridges.get(b.id);
       if (!h) continue;
@@ -388,14 +584,12 @@ export class Renderer3D {
       }
     }
 
-    // Sync Spotlights
     for (const sp of levelScene.spotlights) {
       const h = this.activeHandles.spotlights.get(sp.id);
       if (!h) continue;
       h.rig.rotation.z = -sp.angle;
     }
 
-    // Sync Cornices
     for (const c of levelScene.cornices) {
       const h = this.activeHandles.cornices.get(c.id);
       if (!h) continue;
@@ -412,7 +606,6 @@ export class Renderer3D {
       }
     }
 
-    // Sync Falling Ice
     for (const fi of levelScene.fallingIce) {
       const h = this.activeHandles.fallingIce.get(fi.id);
       if (!h) continue;
@@ -422,7 +615,6 @@ export class Renderer3D {
       h.mat.emissive.setHex(fi.state === 'SHAKING' ? 0xffb45c : 0x0b3a52);
     }
 
-    // Sync Checkpoints & Sanctuary Portal & Braziers
     for (const cp of levelScene.checkpoints) {
       const h = this.activeHandles.checkpoints.get(cp.id);
       if (!h) continue;
@@ -459,12 +651,11 @@ export class Renderer3D {
         22 + i * 2.8 + Math.sin(this._clockTime * 0.75 + i) * 0.65;
     }
 
-    // Cinematic 2.5D Perspective Camera centered directly on the player + lookahead & comfortable vertical headroom
     const px = p ? to3DX(p.x + p.w * 0.5) : to3DX(camera2D.x + 640);
     const py = p ? to3DY(p.y + p.h) : to3DY(camera2D.y + 480);
-    const lookAheadX = p ? (p.facing >= 0 ? 2.6 : -2.6) : 0;
     const isPortrait = this.camera.aspect < 1;
-    const distZ = (isPortrait ? 20.5 : 17.5) / Math.max(0.85, camera2D.zoom);
+    const lookAheadX = p ? (p.facing >= 0 ? (isPortrait ? 1.8 : 2.5) : (isPortrait ? -1.8 : -2.5)) : 0;
+    const distZ = (isPortrait ? 22.5 : 17.5) / Math.max(0.85, camera2D.zoom);
 
     const targetLookX = px + lookAheadX + to3DX(camera2D.shakeOffsetX);
     const targetLookY = py + 2.35 + to3DX(camera2D.shakeOffsetY);
@@ -488,7 +679,7 @@ export class Renderer3D {
     this.camera.lookAt(this._camLook);
 
     this._updateSnow(dt, this._camLook.x, this._camLook.y, levelScene.stormIntensity ?? 0.3, windForce);
-    this.renderer.render(this.scene, this.camera);
+    this._renderFrame();
   }
 
   _updateSnow(dt, centerX, centerY, stormIntensity, windForce) {

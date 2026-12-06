@@ -37,6 +37,14 @@ export class SettingsMenu {
 
           <label class="setting-row">
             <div class="setting-info">
+              <span class="setting-name">HDR Unreal Bloom (3D Glow)</span>
+              <span class="setting-hint">Cinema-grade glow on crystals, aurora, and portals</span>
+            </div>
+            <input id="set-bloom" type="checkbox" ${settings.highGraphics !== false ? 'checked' : ''} />
+          </label>
+
+          <label class="setting-row">
+            <div class="setting-info">
               <span class="setting-name">Reduced Motion</span>
               <span class="setting-hint">Disables camera shake and intro camera pan</span>
             </div>
@@ -54,6 +62,9 @@ export class SettingsMenu {
     });
     container.querySelector('#set-muted').addEventListener('change', (e) => {
       onChange({ muted: e.target.checked });
+    });
+    container.querySelector('#set-bloom').addEventListener('change', (e) => {
+      onChange({ highGraphics: e.target.checked });
     });
     container.querySelector('#set-motion').addEventListener('change', (e) => {
       onChange({ reducedMotion: e.target.checked });

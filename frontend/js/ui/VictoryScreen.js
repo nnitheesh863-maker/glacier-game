@@ -12,13 +12,13 @@ export class VictoryScreen {
     const starsStr = '★'.repeat(result.stars) + '☆'.repeat(3 - result.stars);
 
     container.innerHTML = `
-      <section class="panel-modal panel-modal--compact panel-enter">
+      <section class="panel-modal panel-modal--compact panel-modal--victory panel-enter">
         <div class="panel-header">
           <div>
-            <h2 class="panel-title">${isFinalVictory ? 'Summit Conquered!' : 'Crossing Complete'}</h2>
+            <h2 class="panel-title">${isFinalVictory ? 'Summit Sanctuary Reached!' : 'Sanctuary Reached'}</h2>
             <p class="panel-subtitle">Level ${String(levelConfig.id).padStart(2, '0')} — ${levelConfig.title}</p>
           </div>
-          <span class="stars-row" style="font-size:1.35rem">${starsStr}</span>
+          <span class="stars-row" style="font-size:1.45rem">${starsStr}</span>
         </div>
 
         <div class="summary-metrics">
