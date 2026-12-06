@@ -20,8 +20,9 @@ function ridgeNoise(x, y) {
 }
 
 export class WorldBuilder3D {
-  constructor(textures = {}) {
+  constructor(textures = {}, { isMobile = false } = {}) {
     this.textures = textures || {};
+    this.isMobile = isMobile;
     this._createSharedMaterials();
   }
 
@@ -122,6 +123,7 @@ export class WorldBuilder3D {
       auroraMeshes: [],
       brazierFlames: [],
       mistPlanes: [],
+      guideArrow: null,
     };
 
     this._buildAlpineBackdrop(group, sceneData, handles);
@@ -134,6 +136,19 @@ export class WorldBuilder3D {
     this._buildFallingIce(group, sceneData, handles);
     this._buildCheckpoints(group, sceneData, handles);
     this._buildExitSanctuary(group, sceneData, handles);
+
+    if (sceneData.id === 1) {
+      const arrowGroup = new THREE.Group();
+      const arrowMat = new THREE.MeshBasicMaterial({ color: 0x29ffca });
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.72, 8), arrowMat);
+      shaft.position.y = 0.25;
+      const head = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.48, 4), arrowMat);
+      head.position.y = -0.28;
+      head.rotation.x = Math.PI;
+      arrowGroup.add(shaft, head);
+      group.add(arrowGroup);
+      handles.guideArrow = arrowGroup;
+    }
 
     return { group, handles };
   }
@@ -345,9 +360,22 @@ export class WorldBuilder3D {
         platGroup.add(flame);
         handles.brazierFlames.push(flame);
 
-        const warmLight = new THREE.PointLight(0xffa448, 1.35, 5.5, 1.7);
-        warmLight.position.set(postX, topY + 1.55, -1.1);
-        platGroup.add(warmLight);
+        // Use zero-cost additive halo sprite instead of heavy per-platform PointLight on mobile
+        if (this.textures.glowSprite) {
+          const halo = new THREE.Sprite(
+            new THREE.SpriteMaterial({
+              map: this.textures.glowSprite,
+              color: 0xffa448,
+              transparent: true,
+              opacity: 0.72,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+            })
+          );
+          halo.position.set(postX, topY + 1.52, -1.25);
+          halo.scale.set(1.9, 1.9, 1);
+          platGroup.add(halo);
+        }
       }
 
       // Crystalline hanging icicle chandeliers underneath ledges
@@ -471,10 +499,11 @@ export class WorldBuilder3D {
       freezeHalo.visible = false;
       container.add(freezeHalo);
 
-      // Dedicated front key light on each gear so teeth & brass shine cleanly
-      const gearLight = new THREE.PointLight(0x9be2ff, 2.2, 7.5, 1.5);
-      gearLight.position.set(0, 0.4, 2.2);
-      container.add(gearLight);
+      if (!this.isMobile) {
+        const gearLight = new THREE.PointLight(0x9be2ff, 2.0, 7.5, 1.5);
+        gearLight.position.set(0, 0.4, 2.2);
+        container.add(gearLight);
+      }
 
       group.add(container);
       handles.gears.set(g.id, { wheel, rimMat, pointerMat, goodMat, goodArc, freezeHalo });
@@ -527,9 +556,11 @@ export class WorldBuilder3D {
       shutterHead.add(disc);
       pedestal.add(shutterHead);
 
-      const light = new THREE.PointLight(0x927aff, 1.8, 7.5, 1.5);
-      light.position.y = 0.96;
-      pedestal.add(light);
+      const light = !this.isMobile ? new THREE.PointLight(0x927aff, 1.6, 7.5, 1.5) : null;
+      if (light) {
+        light.position.y = 0.96;
+        pedestal.add(light);
+      }
 
       // Energy conduit linkage rods to gears
       for (const gid of s.gearIds) {
@@ -657,14 +688,17 @@ export class WorldBuilder3D {
       lens.position.x = 0.36;
       rig.add(lens);
 
-      const spotLight = new THREE.SpotLight(0x88ebff, 58, range * 1.4, sp.halfSpread * 1.15, 0.45, 1.15);
-      spotLight.position.set(0, 0, 0);
-      spotLight.castShadow = true;
-      const target = new THREE.Object3D();
-      target.position.set(1, 0, 0);
-      rig.add(target);
-      spotLight.target = target;
-      rig.add(spotLight);
+      // Never cast extra full-scene shadow maps per spotlight (kills mobile GPU FPS); volumetric cone renders cleanly
+      if (!this.isMobile) {
+        const spotLight = new THREE.SpotLight(0x88ebff, 42, range * 1.35, sp.halfSpread * 1.15, 0.45, 1.15);
+        spotLight.position.set(0, 0, 0);
+        spotLight.castShadow = false;
+        const target = new THREE.Object3D();
+        target.position.set(1, 0, 0);
+        rig.add(target);
+        spotLight.target = target;
+        rig.add(spotLight);
+      }
 
       const coneRadius = Math.tan(sp.halfSpread) * range;
       const coneGeom = new THREE.ConeGeometry(coneRadius, range, 28, 1, true);
@@ -748,9 +782,11 @@ export class WorldBuilder3D {
       orb.position.y = 1.9;
       cairn.add(orb);
 
-      const light = new THREE.PointLight(0xffb45c, 1.4, 5.5);
-      light.position.y = 1.9;
-      cairn.add(light);
+      const light = !this.isMobile ? new THREE.PointLight(0xffb45c, 1.4, 5.5) : null;
+      if (light) {
+        light.position.y = 1.9;
+        cairn.add(light);
+      }
 
       group.add(cairn);
       handles.checkpoints.set(cp.id, { orb, orbMat, light });

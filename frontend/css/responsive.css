@@ -1,3 +1,22 @@
+@media (max-width: 960px), (pointer: coarse) {
+  /* Disable costly backdrop blur over live WebGL on mobile GPUs for smooth 60 FPS */
+  .hud-level-badge,
+  .hud-objective-box,
+  .hud-strobe-panel,
+  .hud-score-box,
+  .hud-icon-btn,
+  .touch-btn,
+  .hero-glass-panel,
+  .menu-side-card,
+  .panel-modal,
+  .btn,
+  .btn-chip,
+  .status-pill {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
 @media (max-width: 960px) {
   .screen-mount {
     overflow-y: auto;

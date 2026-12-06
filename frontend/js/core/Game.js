@@ -57,10 +57,22 @@ export class Game {
     this._tutorialTimer = 0;
     this._victoryDelay = 0;
 
+    this._lowFpsStreak = 0;
     this.loop = new GameLoop({
       update: (dt) => this.update(dt),
       render: (alpha, rawDt) => this.render(alpha, rawDt),
-      onFps: (fps) => this.eventBus.emit('hud:fps', { fps }),
+      onFps: (fps) => {
+        this.eventBus.emit('hud:fps', { fps });
+        if (fps > 0 && fps < 35) {
+          this._lowFpsStreak += 1;
+          if (this._lowFpsStreak >= 3) {
+            this.renderer?.stepDownQuality?.();
+            this._lowFpsStreak = 0;
+          }
+        } else {
+          this._lowFpsStreak = 0;
+        }
+      },
     });
   }
 
@@ -89,11 +101,11 @@ export class Game {
     setLoader(85, 'Calibrating Stroboscope Systems...');
     await nextFrame();
 
-    // Apply persisted settings
+    // Apply persisted settings (keep mobile bloom off by default for smooth 60 FPS unless manually toggled)
     const settings = this.saveManager.getSettings();
     this.audio.setSettings(settings);
     this.camera.reducedMotion = Boolean(settings.reducedMotion);
-    this.renderer.setBloomEnabled?.(settings.highGraphics !== false);
+    this.renderer.setBloomEnabled?.(settings.highGraphics !== false && !this.renderer.isMobile);
     this.hud.updateTouchVisibility(settings.showTouchControls);
 
     // Wire audio gesture unlock

@@ -7,7 +7,14 @@ import { TextureFactory } from './TextureFactory.js';
 import { CharacterRig3D } from './CharacterRig3D.js';
 import { WorldBuilder3D, to3DX, to3DY } from './WorldBuilder3D.js';
 
-const SNOW_COUNT = 900;
+function detectMobileDevice() {
+  if (typeof window === 'undefined') return false;
+  return (
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ||
+    window.matchMedia?.('(pointer: coarse)').matches ||
+    window.innerWidth <= 900
+  );
+}
 
 const LEVEL_PALETTES = {
   1: { bg: 0x061326, fog: 0x0b213b, hemiSky: 0x6ad4f5, hemiGround: 0x0c1e33, dir: 0xffdfba, rim: 0x29ffd4 },
@@ -21,18 +28,20 @@ export class Renderer3D {
   constructor(canvas) {
     this.canvas = canvas;
     this.webglReady = false;
-    this.bloomEnabled = true;
+    this.isMobile = detectMobileDevice();
+    this.bloomEnabled = !this.isMobile;
+    this.snowCount = this.isMobile ? 280 : 900;
 
     try {
       this.renderer = new THREE.WebGLRenderer({
         canvas,
-        antialias: true,
+        antialias: !this.isMobile,
         powerPreference: 'high-performance',
       });
-      // Cap DPR at 1.25 to keep HDR Bloom & 3D shadows locked at 60 FPS across laptops & phones
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+      // Mobile phones get DPR 1.0 + zero shadow/bloom overhead for smooth 60 FPS
+      this.renderer.setPixelRatio(this.isMobile ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.25));
       this.renderer.setSize(1280, 720, false);
-      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.enabled = !this.isMobile;
       this.renderer.shadowMap.type = THREE.PCFShadowMap;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 0.96;
@@ -50,15 +59,17 @@ export class Renderer3D {
     this.camera.position.set(6, 9.5, 15);
 
     this.textures = new TextureFactory().getAll();
-    this.worldBuilder = new WorldBuilder3D(this.textures);
-    this.characterRig = new CharacterRig3D();
+    this.worldBuilder = new WorldBuilder3D(this.textures, { isMobile: this.isMobile });
+    this.characterRig = new CharacterRig3D({ isMobile: this.isMobile });
 
     this._setupEnvironmentReflections();
     this._setupGlobalLights();
     this._setupStarfieldAndSky();
     this._setupSnowField();
     this._setupMenuShowcase();
-    this._setupPostProcessing();
+    if (!this.isMobile) {
+      this._setupPostProcessing();
+    }
 
     this.handleResize();
     window.addEventListener('resize', () => this.handleResize());
@@ -101,6 +112,14 @@ export class Renderer3D {
 
   setBloomEnabled(enabled) {
     this.bloomEnabled = Boolean(enabled);
+    if (this.bloomEnabled && !this.composer) {
+      this._setupPostProcessing();
+    }
+  }
+
+  stepDownQuality() {
+    this.bloomEnabled = false;
+    this.renderer?.setPixelRatio(1.0);
   }
 
   handleResize() {
@@ -210,8 +229,8 @@ export class Renderer3D {
 
   _setupSnowField() {
     const geom = new THREE.BufferGeometry();
-    const positions = new Float32Array(SNOW_COUNT * 3);
-    for (let i = 0; i < SNOW_COUNT; i += 1) {
+    const positions = new Float32Array(this.snowCount * 3);
+    for (let i = 0; i < this.snowCount; i += 1) {
       positions[i * 3] = (Math.random() - 0.5) * 48;
       positions[i * 3 + 1] = Math.random() * 26 - 2;
       positions[i * 3 + 2] = (Math.random() - 0.5) * 22;
@@ -249,19 +268,21 @@ export class Renderer3D {
     snowTop.receiveShadow = true;
     this.menuGroup.add(snowTop);
 
-    // Sweeping diagonal suspension bridge extending into the background gorge (echoing reference image!)
+    // Sweeping diagonal suspension bridge extending into the background gorge (living 3D gameplay preview!)
     const bridgeGroup = new THREE.Group();
     bridgeGroup.position.set(3.2, 0.28, -0.8);
     bridgeGroup.rotation.y = 0.42;
+    this.menuBridgePlanks = [];
     for (let i = 0; i < 14; i += 1) {
-      const plank = new THREE.Mesh(
-        new THREE.BoxGeometry(0.44, 0.12, 1.45),
-        this.worldBuilder.mats.timber
-      );
+      const pMat = this.worldBuilder.mats.timber.clone();
+      pMat.emissive.setHex(0x168a84);
+      pMat.emissiveIntensity = 0.35;
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 1.5), pMat);
       plank.position.set(i * 0.58, -Math.sin((i / 13) * Math.PI) * 0.35, 0);
       bridgeGroup.add(plank);
+      this.menuBridgePlanks.push({ mesh: plank, mat: pMat });
     }
-    for (const pz of [-0.72, 0.72]) {
+    for (const pz of [-0.75, 0.75]) {
       const cableCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(-0.3, 1.15, pz),
         new THREE.Vector3(3.8, 0.45, pz),
@@ -274,6 +295,26 @@ export class Renderer3D {
       bridgeGroup.add(cable);
     }
     this.menuGroup.add(bridgeGroup);
+
+    // Living Stroboscope Pedestal right on the landing ridge beside Lyra
+    const menuStrobe = new THREE.Group();
+    menuStrobe.position.set(1.25, 0.37, -0.45);
+    const msBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.9, 8), this.worldBuilder.mats.metal);
+    msBase.position.y = 0.45;
+    const msRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.05, 8, 22), this.worldBuilder.mats.violetGlow);
+    msRing.position.y = 1.15;
+    const msDisc = new THREE.Group();
+    msDisc.position.y = 1.15;
+    for (let b = 0; b < 4; b += 1) {
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.06), this.worldBuilder.mats.brass);
+      const ang = (b * Math.PI) / 2;
+      bl.position.set(Math.cos(ang) * 0.18, Math.sin(ang) * 0.18, 0);
+      bl.rotation.z = ang;
+      msDisc.add(bl);
+    }
+    menuStrobe.add(msBase, msRing, msDisc);
+    this.menuGroup.add(menuStrobe);
+    this.menuStrobeDisc = msDisc;
 
     // Stone parapet towers + glowing lanterns & warm amber brazier
     const tower = new THREE.Mesh(new THREE.BoxGeometry(0.68, 2.3, 0.68), this.worldBuilder.mats.rock);
@@ -317,24 +358,64 @@ export class Renderer3D {
       new THREE.TorusGeometry(1.15, 0.08, 10, 28),
       this.worldBuilder.mats.tealGlow
     );
-    farPortalRing.position.set(8.6, 2.4, -4.4);
+    farPortalRing.position.set(8.6, 2.2, -4.4);
     farPortalRing.rotation.y = -0.35;
-    this.menuGroup.add(farPortalRing);
+    const farHearth = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.6, 2.5),
+      new THREE.MeshBasicMaterial({ color: 0xffbe6b, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+    );
+    farHearth.position.set(8.6, 1.9, -4.5);
+    farHearth.rotation.y = -0.35;
+    this.menuGroup.add(farPortalRing, farHearth);
     this.menuPortalRing = farPortalRing;
 
-    // Giant rotating clockwork gear behind the bastion
+    // Sweeping 3D Volumetric Searchlight Beam over the landing diorama
+    const spotPivot = new THREE.Group();
+    spotPivot.position.set(3.8, 8.2, -2.8);
+    const spotConeGeom = new THREE.ConeGeometry(2.6, 12, 20, 1, true);
+    spotConeGeom.translate(0, -6, 0);
+    const spotCone = new THREE.Mesh(
+      spotConeGeom,
+      new THREE.MeshBasicMaterial({
+        color: 0x68e1f2,
+        transparent: true,
+        opacity: 0.14,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    spotPivot.add(spotCone);
+    this.menuGroup.add(spotPivot);
+    this.menuSpotlight = spotPivot;
+
+    // Giant rotating clockwork gear behind the bastion with cyan target arc + amber needle
+    const menuGearWrap = new THREE.Group();
+    menuGearWrap.position.set(4.8, 3.3, -4.2);
+    const mgArc = new THREE.Mesh(
+      new THREE.TorusGeometry(1.78, 0.09, 8, 24, 0.9),
+      this.worldBuilder.mats.cyanGlow
+    );
+    mgArc.rotation.z = Math.PI / 2 - 0.45;
+    mgArc.position.z = 0.2;
+    menuGearWrap.add(mgArc);
+
     const menuGear = new THREE.Group();
-    menuGear.position.set(4.8, 3.3, -4.2);
     const mgRim = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.22, 10, 28), this.worldBuilder.mats.metal);
     const mgBrass = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 8, 24), this.worldBuilder.mats.brass);
-    menuGear.add(mgRim, mgBrass);
+    const mgNeedle = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.45, 4), this.worldBuilder.mats.amberGlow);
+    mgNeedle.rotation.z = -Math.PI / 2;
+    mgNeedle.position.set(1.62, 0, 0.22);
+    menuGear.add(mgRim, mgBrass, mgNeedle);
     for (let s = 0; s < 6; s += 1) {
       const sp = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.14, 0.16), this.worldBuilder.mats.metal);
       sp.rotation.z = (s * Math.PI) / 6;
       menuGear.add(sp);
     }
-    this.menuGroup.add(menuGear);
+    menuGearWrap.add(menuGear);
+    this.menuGroup.add(menuGearWrap);
     this.menuGear = menuGear;
+    this._menuLastShockTime = -2;
 
     // Bright colorful aurora ribbons on the landing diorama
     const auroraColors = [0x38ffd8, 0xd075ff, 0xffc675];
@@ -373,7 +454,7 @@ export class Renderer3D {
     }
 
     // Heroine Lyra standing proudly on the right-center foreground
-    const showcaseChar = new CharacterRig3D();
+    const showcaseChar = new CharacterRig3D({ isMobile: this.isMobile });
     showcaseChar.root.position.set(2.25, 0.37, 0.42);
     showcaseChar.root.rotation.y = -0.52;
     this.menuGroup.add(showcaseChar.root);
@@ -438,14 +519,36 @@ export class Renderer3D {
     if (this.activeLevelGroup) this.activeLevelGroup.visible = false;
     this.characterRig.root.visible = false;
 
+    // Living 4.2s loop on Landing Page: Lyra periodically flashes her staff, freezes the gear, and ripples the bridge!
+    const cycle = this._clockTime % 4.2;
+    const isFlashing = cycle >= 2.2 && cycle <= 2.65;
+    const isBridgeLocked = cycle >= 2.25 && cycle <= 3.75;
+
+    if (isFlashing && this._clockTime - this._menuLastShockTime > 2.5) {
+      this._menuLastShockTime = this._clockTime;
+      this._spawnShockwave3D(2.1, 1.55, 0.45, 0x927aff);
+    }
+    this._updateShockwaves3D(dt);
+
     this.menuChar.update(dt, {
       facing: -1,
       vx: 0,
-      anim: { state: 'idle', time: this._clockTime },
+      anim: { state: isFlashing ? 'flash' : 'idle', time: this._clockTime },
     }, -32);
 
-    if (this.menuGear) this.menuGear.rotation.z -= dt * 0.38;
-    if (this.menuPortalRing) this.menuPortalRing.rotation.z += dt * 0.9;
+    if (this.menuStrobeDisc) this.menuStrobeDisc.rotation.z += dt * (isBridgeLocked ? 0.6 : 3.2);
+    if (this.menuGear && !isBridgeLocked) this.menuGear.rotation.z -= dt * 0.72;
+    if (this.menuPortalRing) this.menuPortalRing.rotation.z += dt * 1.1;
+    if (this.menuSpotlight) this.menuSpotlight.rotation.z = Math.sin(this._clockTime * 0.85) * 0.42;
+
+    if (this.menuBridgePlanks) {
+      const waveT = (cycle - 2.2) * 1.4;
+      this.menuBridgePlanks.forEach((pItem, idx) => {
+        const lit = isBridgeLocked && waveT > idx / 14;
+        pItem.mat.emissive.setHex(lit ? 0x29ffd4 : 0x16605c);
+        pItem.mat.emissiveIntensity = lit ? 1.4 : 0.25;
+      });
+    }
 
     const parX = this._pointerNdc.x * 0.45;
     const parY = this._pointerNdc.y * 0.25;
@@ -557,8 +660,10 @@ export class Renderer3D {
       const colorHex = s.flashTimer > 0 ? 0xffffff : s.activeGlow ? 0x29c9b5 : 0x927aff;
       h.ringMat.emissive.setHex(colorHex);
       h.coreMat.emissive.setHex(colorHex);
-      h.light.color.setHex(colorHex);
-      h.light.intensity = s.flashTimer > 0 ? 7.5 : 1.8;
+      if (h.light) {
+        h.light.color.setHex(colorHex);
+        h.light.intensity = s.flashTimer > 0 ? 7.5 : 1.8;
+      }
     }
 
     for (const b of levelScene.bridges) {
@@ -621,8 +726,10 @@ export class Renderer3D {
       h.orb.rotation.y += dt * 2.4;
       if (cp.activated) {
         h.orbMat.emissive.setHex(0x29c9b5);
-        h.light.color.setHex(0x29c9b5);
-        h.light.intensity = 2.6;
+        if (h.light) {
+          h.light.color.setHex(0x29c9b5);
+          h.light.intensity = 2.6;
+        }
       }
     }
 
@@ -630,6 +737,30 @@ export class Renderer3D {
       this.activeHandles.exitPortal.ringOuter.rotation.z += dt * 1.1;
       this.activeHandles.exitPortal.ringInner.rotation.z -= dt * 1.7;
       this.activeHandles.exitPortal.beaconLight.intensity = 4.0 + Math.sin(this._clockTime * 3.5) * 0.8;
+    }
+
+    // Dynamic Step-by-Step 3D Guide Arrow on Level 01
+    if (this.activeHandles.guideArrow && p) {
+      const arrow = this.activeHandles.guideArrow;
+      const b1 = levelScene.bridges[0];
+      const bob = Math.sin(this._clockTime * 5) * 0.25;
+      if (b1 && b1.isSolid() && p.x < 1100) {
+        // Step 3: Cross locked bridge ->
+        arrow.position.set(to3DX(920), to3DY(395) + bob, 0.35);
+        arrow.rotation.z = Math.PI / 2;
+      } else if (p.x >= 1100) {
+        // Step 4: Enter Home Sanctuary ↓
+        arrow.position.set(to3DX(1822), to3DY(240) + bob, 0.35);
+        arrow.rotation.z = 0;
+      } else if (p.x >= 470) {
+        // Step 2: Stand at Stroboscope Pedestal & Flash ↓
+        arrow.position.set(to3DX(720), to3DY(355) + bob, 0.35);
+        arrow.rotation.z = 0;
+      } else {
+        // Step 1: Jump across first gap ->
+        arrow.position.set(to3DX(465), to3DY(420) + bob, 0.35);
+        arrow.rotation.z = Math.PI / 2;
+      }
     }
 
     for (let i = 0; i < this.activeHandles.brazierFlames.length; i += 1) {
@@ -686,7 +817,7 @@ export class Renderer3D {
     const pos = this.snowPoints.geometry.attributes.position.array;
     const speedY = 2.8 + stormIntensity * 4.5;
     const driftX = windForce * 0.045 - 0.65;
-    for (let i = 0; i < SNOW_COUNT; i += 1) {
+    for (let i = 0; i < this.snowCount; i += 1) {
       const idx = i * 3;
       pos[idx] += driftX * dt;
       pos[idx + 1] -= speedY * dt;

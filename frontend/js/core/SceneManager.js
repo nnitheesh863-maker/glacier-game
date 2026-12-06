@@ -94,6 +94,7 @@ export class SceneManager {
 
     Tutorial.render(this.mount, {
       onBack: () => this.showMainMenu(),
+      onStartFirst: () => this.callbacks.startLevel(1),
     });
   }
 

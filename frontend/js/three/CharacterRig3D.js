@@ -7,11 +7,12 @@ import * as THREE from '../vendor/three.module.js';
  * stroboscope crystal staff, and 6-segment aurora cloak.
  */
 export class CharacterRig3D {
-  constructor() {
+  constructor({ isMobile = false } = {}) {
     this.root = new THREE.Group();
     this.bodyPivot = new THREE.Group();
     this.root.add(this.bodyPivot);
 
+    this.isMobile = isMobile;
     this.cloakSegments = [];
     this.tailSegments = [];
     this.gyroRings = [];
@@ -365,10 +366,12 @@ export class CharacterRig3D {
     this.rightArm.shoulder.position.set(0, 0.45, -0.205);
     this.torso.add(this.rightArm.shoulder);
 
-    // Hero 3-point glow (balanced warm face fill + cyan crystal aura without blowing out highlights)
-    this.faceFill = new THREE.PointLight(0xffdfc4, 0.72, 3.6, 1.7);
-    this.faceFill.position.set(0.55, 1.55, 0.75);
-    this.root.add(this.faceFill);
+    // On desktop: 2 hero lights; on mobile: 1 light so fragment shader stays fast at 60 FPS
+    if (!this.isMobile) {
+      this.faceFill = new THREE.PointLight(0xffdfc4, 0.72, 3.6, 1.7);
+      this.faceFill.position.set(0.55, 1.55, 0.75);
+      this.root.add(this.faceFill);
+    }
 
     this.lanternLight = new THREE.PointLight(0x68e1f2, 1.8, 7.5, 1.5);
     this.lanternLight.position.set(0.45, 1.25, 0.55);
