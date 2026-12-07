@@ -47,6 +47,9 @@ export class Gear {
     return diff <= this.goodTolerance * 1.15;
   }
 
+  /**
+   * Freeze the gear at its safe gap, extending duration by 25% on PERFECT timing.
+   */
   freeze(grade) {
     this.frozen = true;
     this.lastGrade = grade;
