@@ -166,3 +166,10 @@ npm run test:engine
 1. Import this repository into **Vercel**.
 2. Set your environment variables (`MONGODB_URI`, `MONGODB_DB_NAME`, `JWT_SECRET`, `ALLOWED_ORIGINS`, and optional `REDIS_URL`).
 3. Deploy — [vercel.json](vercel.json) routes `/api/*` and `/socket.io/*` to `backend/api/index.js` while serving `frontend/` statically.
+
+---
+
+## Accessibility & Keyboard Navigation
+
+- Full keyboard navigation supports `Tab` focus rings (`focus-visible`) across menus, level selection, and controls.
+- Respects `prefers-reduced-motion` and exposes an in-game reduced-motion toggle in **Settings**.
