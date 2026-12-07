@@ -14,6 +14,7 @@ import { EventBus } from '../js/core/EventBus.js';
 import { CharacterRig3D } from '../js/three/CharacterRig3D.js';
 import { WorldBuilder3D, to3DX, to3DY } from '../js/three/WorldBuilder3D.js';
 import { LevelManager } from '../js/systems/LevelManager.js';
+import { clamp, normalizeAngle, smoothstep, TAU } from '../js/utils/MathUtils.js';
 
 test('Stroboscope synchronization grades PERFECT, GOOD, and MISS accurately', () => {
   const gear = new Gear({
@@ -153,4 +154,13 @@ test('3D CharacterRig3D animates all 11 states and WorldBuilder3D constructs all
       assert.ok(px >= lookX - halfW && px <= lookX + halfW, `Player offscreen for level ${id} at aspect ${aspect}`);
     }
   }
+});
+
+test('MathUtils clamp, normalizeAngle, and smoothstep handle edge boundaries', () => {
+  assert.equal(clamp(-5, 0, 10), 0);
+  assert.equal(clamp(15, 0, 10), 10);
+  assert.ok(Math.abs(normalizeAngle(-Math.PI / 2) - (TAU - Math.PI / 2)) < 1e-9);
+  assert.equal(smoothstep(0, 10, -2), 0);
+  assert.equal(smoothstep(0, 10, 5), 0.5);
+  assert.equal(smoothstep(0, 10, 15), 1);
 });
