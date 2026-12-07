@@ -1,3 +1,6 @@
+/**
+ * Unified keyboard and pointer-touch input state tracker with edge-triggered buffers.
+ */
 export class InputManager {
   constructor() {
     this.keys = new Set();
