@@ -1,13 +1,22 @@
 export const TAU = Math.PI * 2;
 
+/**
+ * Constrain a numeric value to the inclusive range [min, max].
+ */
 export function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
+/**
+ * Linearly interpolate between a and b using factor t.
+ */
 export function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
+/**
+ * Hermite interpolation smoothly clamped between edge0 and edge1.
+ */
 export function smoothstep(edge0, edge1, x) {
   const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
   return t * t * (3 - 2 * t);
