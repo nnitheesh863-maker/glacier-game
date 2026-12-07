@@ -1,3 +1,6 @@
+/**
+ * Structured timestamped console logger for backend services.
+ */
 export const logger = {
   info: (msg, ...args) => console.log(`[INFO] ${new Date().toISOString()} ${msg}`, ...args),
   warn: (msg, ...args) => console.warn(`[WARN] ${new Date().toISOString()} ${msg}`, ...args),
