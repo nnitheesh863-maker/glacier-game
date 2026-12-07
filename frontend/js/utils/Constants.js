@@ -1,3 +1,4 @@
+/** Fixed-timestep simulation cadence (60 Hz) and frame dt cap. */
 export const LOGICAL_WIDTH = 1280;
 export const LOGICAL_HEIGHT = 720;
 export const FIXED_DT = 1 / 60;
