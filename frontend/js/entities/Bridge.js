@@ -28,6 +28,9 @@ export class Bridge {
     this.wasEverLocked = false;
   }
 
+  /**
+   * Advance bridge extension state based on linked gear freezes and upstream bridges.
+   */
   update(dt, gears, allBridges) {
     const reqGears = gears.filter((g) => this.requiredGearIds.includes(g.id));
     const allFrozen = reqGears.length > 0 && reqGears.every((g) => g.frozen);
