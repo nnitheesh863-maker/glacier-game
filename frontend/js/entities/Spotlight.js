@@ -1,6 +1,9 @@
 import { PALETTE } from '../utils/Constants.js';
 import { isPointInCone, normalizeAngle } from '../utils/MathUtils.js';
 
+/**
+ * Sweeping mountain spotlight beam that unlocks shadow-gated stroboscopes and bridges.
+ */
 export class Spotlight {
   constructor(config) {
     this.id = config.id;
