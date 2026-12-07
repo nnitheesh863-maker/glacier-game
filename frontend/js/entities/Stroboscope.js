@@ -39,6 +39,9 @@ export class Stroboscope {
     return dx * dx + dy * dy <= this.interactRadius * this.interactRadius;
   }
 
+  /**
+   * Trigger a stroboscope flash pulse against linked gears, validating darkness gates.
+   */
   trigger(gears) {
     if (!this.isReady()) return { triggered: false, reason: 'COOLDOWN' };
 
