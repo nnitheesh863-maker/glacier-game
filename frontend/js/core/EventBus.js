@@ -1,8 +1,12 @@
+/**
+ * Lightweight publish-subscribe event dispatcher decoupling gameplay and HUD.
+ */
 export class EventBus {
   constructor() {
     this.listeners = new Map();
   }
 
+  /** Subscribe to an event and return an unsubscribe callback. */
   on(event, handler) {
     if (!this.listeners.has(event)) {
       this.listeners.set(event, new Set());
