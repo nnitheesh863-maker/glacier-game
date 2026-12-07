@@ -1,6 +1,9 @@
 import { logger } from '../utils/logger.js';
 import { sendError } from '../utils/response.js';
 
+/**
+ * Operational error wrapper carrying an HTTP status code and optional details.
+ */
 export class AppError extends Error {
   constructor(message, statusCode = 400, details = undefined) {
     super(message);
