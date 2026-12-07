@@ -37,7 +37,11 @@ function generateClientId() {
   return `cb_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/**
+ * Safe localStorage persistence wrapper with fallback defaults.
+ */
 export class Storage {
+  /** Load persisted profile, settings, and level progress. */
   static load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
