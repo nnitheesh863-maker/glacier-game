@@ -1,5 +1,8 @@
 import { GAME_STATES } from '../utils/Constants.js';
 
+/**
+ * Finite state machine tracking high-level game screens and transitions.
+ */
 export class GameState {
   constructor(eventBus) {
     this.eventBus = eventBus;
