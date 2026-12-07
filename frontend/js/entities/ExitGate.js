@@ -1,5 +1,8 @@
 import { PALETTE } from '../utils/Constants.js';
 
+/**
+ * Illuminated sanctuary extraction arch marking the end of each alpine crossing.
+ */
 export class ExitGate {
   constructor(config) {
     this.x = config.x;
