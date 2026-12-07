@@ -1,5 +1,8 @@
 import { FIXED_DT, MAX_FRAME_DT } from '../utils/Constants.js';
 
+/**
+ * Fixed-timestep simulation loop with frame-rate tracking and spiral-of-death cap.
+ */
 export class GameLoop {
   constructor({ update, render, onFps }) {
     this.update = update;
