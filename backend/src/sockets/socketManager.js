@@ -5,6 +5,9 @@ import { env } from '../config/environment.js';
 import { logger } from '../utils/logger.js';
 import { registerGameSocketEvents } from './gameEvents.js';
 
+/**
+ * Initialize Socket.IO with optional Redis pub/sub adapter for multi-instance relay.
+ */
 export async function createSocketServer(httpServer) {
   const io = new Server(httpServer, {
     cors: {
