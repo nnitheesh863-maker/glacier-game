@@ -50,6 +50,9 @@ function loadMemoryStoreFromDisk() {
   }
 }
 
+/**
+ * Write a snapshot of the in-memory store to disk for local development persistence.
+ */
 export function persistMemoryStore() {
   if (isTestRunner || env.mongodbUri) return;
   try {
