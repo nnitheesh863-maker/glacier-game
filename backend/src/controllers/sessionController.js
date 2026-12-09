@@ -13,6 +13,9 @@ export const updateSessionSchema = z.object({
   flashesTriggered: z.number().int().min(0).optional(),
 });
 
+/**
+ * HTTP handlers managing active expedition session lifecycle events.
+ */
 export class SessionController {
   static async start(req, res, next) {
     try {
