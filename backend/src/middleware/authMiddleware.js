@@ -2,6 +2,9 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/environment.js';
 import { AppError } from './errorMiddleware.js';
 
+/**
+ * Sign a 30-day JWT identifying the registered climber.
+ */
 export function signPlayerToken(player) {
   return jwt.sign(
     { playerId: player.playerId, displayName: player.displayName },
