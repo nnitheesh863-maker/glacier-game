@@ -1,3 +1,6 @@
+/**
+ * Attach live climber presence and milestone relay handlers to a connected socket.
+ */
 export function registerGameSocketEvents(io, socket, onlineClimbers) {
   socket.on('player:join', (payload = {}) => {
     const playerId = String(payload.playerId || socket.id);
