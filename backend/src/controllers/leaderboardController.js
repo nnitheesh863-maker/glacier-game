@@ -2,6 +2,9 @@ import { LeaderboardService } from '../services/leaderboardService.js';
 import { sendSuccess } from '../utils/response.js';
 import { AppError } from '../middleware/errorMiddleware.js';
 
+/**
+ * HTTP handlers serving overall and per-level leaderboard standings.
+ */
 export class LeaderboardController {
   static async getOverall(req, res, next) {
     try {
