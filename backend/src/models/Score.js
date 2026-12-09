@@ -1,5 +1,8 @@
 import { getDatabase, memoryStore, persistMemoryStore } from '../config/database.js';
 
+/**
+ * Persistence helpers for verified stage run scores and leaderboard queries.
+ */
 export class ScoreModel {
   static async create(entry) {
     const doc = {
