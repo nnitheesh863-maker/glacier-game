@@ -1,3 +1,6 @@
+/**
+ * Resolves the mountaineer's active animation state and one-shot action timers.
+ */
 export class AnimationController {
   constructor() {
     this.state = 'idle';
