@@ -1,6 +1,9 @@
 import { PALETTE, PHYSICS } from '../utils/Constants.js';
 import { AnimationController } from '../engine/AnimationController.js';
 
+/**
+ * Playable alpine mountaineer entity with coyote-time jump, health, and animation state.
+ */
 export class Player {
   constructor(x, y) {
     this.spawnX = x;
