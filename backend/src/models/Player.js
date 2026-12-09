@@ -1,5 +1,8 @@
 import { getDatabase, memoryStore, persistMemoryStore } from '../config/database.js';
 
+/**
+ * Persistence helpers for climber profiles and aggregate expedition statistics.
+ */
 export class PlayerModel {
   static async upsert({ playerId, displayName }) {
     const now = new Date();
