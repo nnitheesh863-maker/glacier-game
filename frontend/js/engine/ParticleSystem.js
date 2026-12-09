@@ -2,6 +2,9 @@ import { PALETTE } from '../utils/Constants.js';
 
 const MAX_PARTICLES = 280;
 
+/**
+ * Fixed-size ring-buffer particle pool and expanding stroboscope shockwave manager.
+ */
 export class ParticleSystem {
   constructor() {
     this.pool = Array.from({ length: MAX_PARTICLES }, () => ({
