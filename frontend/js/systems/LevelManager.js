@@ -8,6 +8,9 @@ import { Checkpoint } from '../entities/Checkpoint.js';
 import { ExitGate } from '../entities/ExitGate.js';
 import { LEVELS_LIST } from '../levels/levelConfig.js';
 
+/**
+ * Instantiates level entity graphs and checkpoint state from static level configs.
+ */
 export class LevelManager {
   constructor() {
     this.currentLevelConfig = null;
