@@ -1,3 +1,6 @@
+/**
+ * Procedural Web Audio synthesizer for alpine wind, stroboscope pulses, and stage cues.
+ */
 export class AudioManager {
   constructor() {
     this.ctx = null;
