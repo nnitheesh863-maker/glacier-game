@@ -17,6 +17,7 @@ export class AssetLoader {
     };
   }
 
+  /** Populate cached procedural textures and report boot progress milestones. */
   async loadAll(onProgress = () => {}) {
     onProgress(0.2, 'Calibrating glacier textures...');
     this._buildIcePattern();
