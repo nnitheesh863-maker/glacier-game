@@ -1,5 +1,8 @@
 import { getDatabase, memoryStore, persistMemoryStore } from '../config/database.js';
 
+/**
+ * Persistence helpers tracking per-player, per-level personal best records.
+ */
 export class LevelProgressModel {
   static async upsertBest({ playerId, levelId, score, stars, completionTime, perfectFlashes, deaths }) {
     const now = new Date();
