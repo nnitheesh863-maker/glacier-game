@@ -18,6 +18,9 @@ import sessionRoutes from './routes/sessionRoutes.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const frontendDir = path.resolve(__dirname, '../../frontend');
 
+/**
+ * Build and configure the Express application with security headers, CORS, API routes, and static serving.
+ */
 export function createApp({ serveStatic = true } = {}) {
   const app = express();
 
