@@ -2,7 +2,7 @@ import { rectsOverlap } from '../utils/MathUtils.js';
 
 export class CollisionManager {
   /**
-   * Resolves player AABB movement against solid platforms, active bridges, and intact unstable ledges.
+   * Resolve swept horizontal and vertical AABB contacts, updating grounded status.
    */
   static moveAndCollide(player, solids, dt) {
     const wasGrounded = player.grounded;
