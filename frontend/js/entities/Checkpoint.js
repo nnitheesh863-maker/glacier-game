@@ -1,5 +1,8 @@
 import { PALETTE } from '../utils/Constants.js';
 
+/**
+ * Mid-stage relay cairn storing respawn coordinates upon climber activation.
+ */
 export class Checkpoint {
   constructor(config) {
     this.id = config.id;
