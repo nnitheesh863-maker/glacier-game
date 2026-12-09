@@ -1,5 +1,8 @@
 import { DifficultyManager } from './DifficultyManager.js';
 
+/**
+ * Tracks flash precision grades, death penalties, and final stage score breakdowns.
+ */
 export class ScoreManager {
   constructor(eventBus) {
     this.eventBus = eventBus;
