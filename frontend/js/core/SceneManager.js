@@ -8,6 +8,9 @@ import { VictoryScreen } from '../ui/VictoryScreen.js';
 import { GameOverScreen } from '../ui/GameOverScreen.js';
 import { LeaderboardModal } from '../ui/LeaderboardModal.js';
 
+/**
+ * Coordinates HTML overlay screens and transition veils across game states.
+ */
 export class SceneManager {
   constructor({ gameState, saveManager, audio, hud }) {
     this.gameState = gameState;
