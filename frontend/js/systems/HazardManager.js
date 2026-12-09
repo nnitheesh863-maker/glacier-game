@@ -1,5 +1,8 @@
 import { rectsOverlap } from '../utils/MathUtils.js';
 
+/**
+ * Evaluates oscillating wind gusts, crumbling snow cornices, and icicle impacts.
+ */
 export class HazardManager {
   constructor(audio, particles) {
     this.audio = audio;
