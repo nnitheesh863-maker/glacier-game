@@ -1,5 +1,8 @@
 import { PALETTE, TIMING_GRADES } from '../utils/Constants.js';
 
+/**
+ * Drives spotlights, stroboscope pulses, gear synchronization, and bridge locks.
+ */
 export class PuzzleManager {
   constructor(eventBus, audio, particles, scoreManager) {
     this.eventBus = eventBus;
