@@ -13,6 +13,7 @@ export class LightingSystem {
     this.ctx = this.canvas.getContext('2d');
   }
 
+  /** Composite darkness mask with carved headlamp, spotlight, and flash regions. */
   renderLighting(mainCtx, {
     cameraX,
     cameraY,
