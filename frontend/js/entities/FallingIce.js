@@ -1,5 +1,8 @@
 import { PALETTE } from '../utils/Constants.js';
 
+/**
+ * Proximity-triggered hanging icicle hazard with shake telegraph and respawn timer.
+ */
 export class FallingIce {
   constructor(config) {
     this.id = config.id;
