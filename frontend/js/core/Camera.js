@@ -1,6 +1,9 @@
 import { clamp, lerp } from '../utils/MathUtils.js';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../utils/Constants.js';
 
+/**
+ * Smooth-follow 2D viewport camera with trauma shake, intro panning, and victory zoom.
+ */
 export class Camera {
   constructor() {
     this.x = 0;
