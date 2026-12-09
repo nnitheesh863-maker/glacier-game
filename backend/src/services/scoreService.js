@@ -11,6 +11,9 @@ const LEVEL_RULES = {
   5: { maxScore: 18000, minTime: 6 },
 };
 
+/**
+ * Validates submitted stage scores against level physics bounds and updates standings.
+ */
 export class ScoreService {
   static async submitScore(payload, io) {
     const rules = LEVEL_RULES[payload.levelId];
