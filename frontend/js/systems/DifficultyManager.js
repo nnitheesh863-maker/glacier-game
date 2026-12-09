@@ -1,3 +1,6 @@
+/**
+ * Computes difficulty score multipliers and three-star completion thresholds.
+ */
 export class DifficultyManager {
   static getMultiplier(difficulty) {
     switch (difficulty) {
