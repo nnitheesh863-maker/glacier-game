@@ -130,6 +130,16 @@ test('Backend API lifecycle: health, player registration, score validation & lea
     });
     assert.equal(sess.status, 201);
     assert.ok(sess.body.data.session.sessionId);
+
+    const sessDone = await request(
+      server,
+      'PATCH',
+      `/api/sessions/${sess.body.data.session.sessionId}`,
+      { status: 'COMPLETED', flashesTriggered: 2 }
+    );
+    assert.equal(sessDone.status, 200);
+    assert.equal(sessDone.body.data.session.status, 'COMPLETED');
+    assert.equal(sessDone.body.data.session.flashesTriggered, 2);
   } finally {
     await new Promise((r) => server.close(r));
   }
