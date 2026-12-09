@@ -11,6 +11,9 @@ export const registerPlayerSchema = z.object({
   displayName: z.string().trim().min(1).max(24),
 });
 
+/**
+ * HTTP handlers for climber registration, rename propagation, and profile summaries.
+ */
 export class PlayerController {
   static async register(req, res, next) {
     try {
