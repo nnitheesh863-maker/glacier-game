@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { getDatabase, memoryStore } from '../config/database.js';
 
+/**
+ * Data access layer for time-bounded climber level attempt sessions.
+ */
 export class GameSessionModel {
   static async create({ playerId, levelId }) {
     const now = new Date();
