@@ -13,6 +13,9 @@ export const submitScoreSchema = z.object({
   stars: z.number().int().min(1).max(3),
 });
 
+/**
+ * HTTP handler validating and persisting completed level score submissions.
+ */
 export class ScoreController {
   static async submit(req, res, next) {
     try {
