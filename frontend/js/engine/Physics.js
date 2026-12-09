@@ -1,6 +1,9 @@
 import { PHYSICS } from '../utils/Constants.js';
 import { clamp } from '../utils/MathUtils.js';
 
+/**
+ * Deterministic horizontal acceleration, wind drift, and vertical gravity integrators.
+ */
 export class Physics {
   static applyHorizontal(body, moveDir, sprinting, windForce, dt) {
     const maxSpeed = sprinting ? PHYSICS.runSpeed : PHYSICS.walkSpeed;
