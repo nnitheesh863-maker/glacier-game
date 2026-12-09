@@ -5,6 +5,7 @@ import { optionalAuth } from '../middleware/authMiddleware.js';
 
 const router = Router();
 
+/** Score submission endpoint with schema validation and optional JWT identity. */
 router.post('/', optionalAuth, validateBody(submitScoreSchema), ScoreController.submit);
 
 export default router;
