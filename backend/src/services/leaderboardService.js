@@ -1,6 +1,9 @@
 import { PlayerModel } from '../models/Player.js';
 import { ScoreModel } from '../models/Score.js';
 
+/**
+ * Builds ranked overall and per-level leaderboard projections with real player statuses.
+ */
 export class LeaderboardService {
   static async getOverall(limit = 12) {
     const rows = await PlayerModel.getTopOverall(limit);
